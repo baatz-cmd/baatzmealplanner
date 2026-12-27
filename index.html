@@ -283,14 +283,14 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-sm sm:text-base font-semibold tracking-tight leading-tight truncate">Baatz Family Meal Planner</h1>
-          <p class="text-xs text-muted truncate">20854 Multi-Store (Giant · WF/Fresh · Costco · TJ's · Wegmans · HT) &middot; Brendon, Alex, Zoe (7) &amp; Clara (4)</p>
+          <p class="text-xs text-muted truncate">20854 Stack (Amazon Grocery &amp; Costco Delivery · Wegmans Pickup · Giant if needed) &middot; Brendon, Alex, Zoe (7) &amp; Clara (4)</p>
         </div>
       </div>
 
       <!-- Navigation Tabs -->
       <nav class="no-print flex items-center gap-1 p-1 rounded-lg surface-subtle text-xs font-medium overflow-x-auto whitespace-nowrap max-w-full" aria-label="Dashboard sections">
         <button id="tab-plan" onclick="setView('plan')" class="px-3 py-1.5 rounded-md cursor-pointer tab-active">Weekly Plan</button>
-        <button id="tab-shopping" onclick="setView('shopping')" class="px-3 py-1.5 rounded-md cursor-pointer tab-inactive" title="Shopping List &amp; Multi-Store Optimizer (Giant, Fresh, WF, Costco, TJ's, Wegmans, HT)">&#128722; Shopping &amp; Stores <span id="shopping-count-badge" class="ml-0.5 opacity-75 tabular-nums"></span></button>
+        <button id="tab-shopping" onclick="setView('shopping')" class="px-3 py-1.5 rounded-md cursor-pointer tab-inactive" title="Shopping List &amp; Optimizer (Amazon Grocery Delivery, Costco Delivery, Wegmans Pickup, Giant if needed + more)">&#128722; Shopping &amp; Stores <span id="shopping-count-badge" class="ml-0.5 opacity-75 tabular-nums"></span></button>
         <button id="tab-mainstays" onclick="setView('mainstays')" class="px-3 py-1.5 rounded-md cursor-pointer tab-inactive">&#9733; Mainstays <span id="mainstay-count-badge" class="ml-0.5 opacity-75"></span></button>
         <button id="tab-recipes" onclick="setView('recipes')" class="px-3 py-1.5 rounded-md cursor-pointer tab-inactive" title="Your permanent family recipe bench (separate from Discover and week-only meals)">My Bench <span id="recipe-count-badge" class="ml-0.5 opacity-75"></span></button>
         <button id="tab-discover" onclick="setView('discover')" class="px-3 py-1.5 rounded-md cursor-pointer tab-inactive">&#127760; Discover <span id="discover-count-badge" class="ml-0.5 opacity-75"></span></button>
@@ -299,7 +299,7 @@
 
       <!-- Action Buttons -->
       <div class="no-print flex items-center gap-1.5 sm:gap-2">
-        <button id="btn-sales-open" onclick="openWeeklySalesModal()" class="btn-secondary px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 cursor-pointer" title="Weekly sales &amp; Multi-Store Optimizer across Giant, Amazon Fresh, Whole Foods, Costco, Trader Joe's, Wegmans &amp; Harris Teeter">
+        <button id="btn-sales-open" onclick="openWeeklySalesModal()" class="btn-secondary px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 cursor-pointer" title="Weekly sales &amp; Optimizer across Amazon Grocery Delivery, Costco Delivery, Wegmans Pickup, Giant #106 &amp; more">
           <span>&#128293; Sales</span>
           <span id="header-sales-badge" class="badge-sale px-1.5 rounded-full text-[11px] tabular-nums"></span>
         </button>
@@ -507,8 +507,9 @@
           <div id="store-filter-bar" class="flex items-center gap-1.5 overflow-x-auto"></div>
         </div>
 
-        <!-- Costco Threshold / Savings Hint -->
+        <!-- Costco & Giant (If Needed) Hint Bars -->
         <div id="costco-hint-bar" class="hidden no-print px-4 py-2 border-b border-card text-xs flex flex-wrap items-center justify-between gap-2"></div>
+        <div id="giant-hint-bar" class="hidden no-print px-4 py-2 border-b border-card text-xs flex flex-wrap items-center justify-between gap-2"></div>
 
         <!-- Controls + Quick Add Extra Item -->
         <div class="no-print px-4 py-3 border-b border-card surface-content grid grid-cols-1 lg:grid-cols-12 gap-3 items-center text-xs">
@@ -529,13 +530,13 @@
           </div>
           <form id="extra-item-form" onsubmit="addExtraItem(event)" class="lg:col-span-4 flex gap-1.5">
             <input id="extra-item-name" type="text" placeholder="Add extra (coffee, seltzer)..." class="input-field rounded-lg px-2.5 py-1.5 text-xs flex-1 min-w-0" required />
-            <select id="extra-item-store" class="input-field rounded-lg px-2 py-1.5 text-xs w-28" title="Preferred store">
-              <option value="Giant">Giant</option>
-              <option value="Amazon Fresh">Amz Fresh</option>
-              <option value="Whole Foods">Whole Foods</option>
-              <option value="Costco">Costco</option>
+            <select id="extra-item-store" class="input-field rounded-lg px-2 py-1.5 text-xs w-36" title="Preferred store">
+              <option value="Amazon Fresh">Amazon Grocery (Del.)</option>
+              <option value="Costco">Costco (Del.)</option>
+              <option value="Wegmans">Wegmans (Pickup)</option>
+              <option value="Giant">Giant (If Needed)</option>
+              <option value="Whole Foods">Whole Foods (Del.)</option>
               <option value="Trader Joe's">Trader Joe's</option>
-              <option value="Wegmans">Wegmans</option>
               <option value="Harris Teeter">Harris Teeter</option>
             </select>
             <button type="submit" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer">Add</button>
@@ -1222,12 +1223,13 @@
           <div class="flex flex-wrap items-center gap-2">
             <label class="font-medium text-muted">Store:</label>
             <select id="io-store" class="input-field rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer">
-              <option value="Whole Foods">Whole Foods Market</option>
-              <option value="Amazon Fresh">Amazon Fresh</option>
-              <option value="Giant">Giant #106</option>
+              <option value="Amazon Fresh">Amazon Grocery (Delivery)</option>
               <option value="Costco">Costco Delivery</option>
+              <option value="Wegmans">Wegmans Pickup</option>
+              <option value="Giant">Giant #106</option>
+              <option value="Whole Foods">Whole Foods Market</option>
               <option value="Trader Joe's">Trader Joe's</option>
-              <option value="Wegmans">Wegmans</option>
+              <option value="Harris Teeter">Harris Teeter</option>
             </select>
             <label class="btn-secondary px-2.5 py-1 rounded-lg font-medium cursor-pointer inline-flex items-center gap-1" title="Upload a .txt, .csv, .tsv, .html, or .json shopping list or order receipt">
               <span>&#128196; Upload File</span>
@@ -1241,7 +1243,7 @@
         </div>
 
         <div class="space-y-1">
-          <label for="io-text" class="block font-medium text-main">Paste items from your Whole Foods / Amazon order (one per line, comma-separated, or raw receipt copy-paste):</label>
+          <label for="io-text" class="block font-medium text-main">Paste items from your Amazon Grocery / Whole Foods / Wegmans / Costco order (one per line, comma-separated, or raw receipt copy-paste):</label>
           <textarea id="io-text" rows="5" oninput="parseAndPreviewOrderInput()" class="input-field rounded-lg px-3 py-2 w-full font-mono text-xs" placeholder="Example:
 365 by Whole Foods Market Organic Boneless Skinless Chicken Breasts, 2 lb - $13.98
 Organic Baby Spinach, 5 oz
@@ -1273,7 +1275,7 @@ Whole Milk, 1 gal"></textarea>
       <div class="p-4 border-b border-card flex items-start justify-between gap-3">
         <div>
           <h3 class="font-semibold text-base">&#128293; Weekly Sales &amp; Multi-Store Price Optimizer (20854)</h3>
-          <p class="text-xs text-muted mt-0.5">Compare &amp; optimize across Giant #106, Amazon Fresh, Whole Foods, Costco, Trader Joe's, Wegmans &amp; Harris Teeter</p>
+          <p class="text-xs text-muted mt-0.5">Default stack: Amazon Grocery (Delivery), Costco (Delivery), Wegmans (Pickup) &amp; Giant #106 (If Needed) &mdash; toggle any store below</p>
         </div>
         <button onclick="closeModal('modal-weekly-sales')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
       </div>
@@ -1281,11 +1283,17 @@ Whole Milk, 1 gal"></textarea>
       <!-- Optimizer Controls + Live Preview -->
       <div class="p-3.5 border-b border-card surface-content space-y-2.5 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <label class="flex items-center gap-1.5 cursor-pointer select-none" title="Keeps fresh deli, bakery &amp; 2-day produce at Giant for Alex's in-person trip unless another store beats it by 20%+">
-            <input id="opt-keep-fresh-giant" type="checkbox" onchange="toggleOptimizerOption('keepFreshAtGiant')" class="rounded cursor-pointer" />
-            <span>Keep fresh deli/herbs at Giant (Alex)</span>
-          </label>
-          <button type="button" onclick="optimizeShoppingStores(true)" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer">&#9889; Apply Optimal Multi-Store Split</button>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none font-medium" title="Only assigns items to Giant #106 when a Giant ad deal beats your Delivery/Pickup stores by 20%+ — keeps routine items at Wegmans Pickup, Amazon Grocery &amp; Costco Delivery">
+              <input id="opt-giant-only-needed" type="checkbox" onchange="toggleOptimizerOption('giantOnlyIfNeeded')" class="rounded cursor-pointer" />
+              <span>Giant only if needed (&ge;20% deal)</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer select-none text-muted" title="Optionally keep fresh deli &amp; 2-day herbs at Giant instead of Wegmans Pickup">
+              <input id="opt-keep-fresh-giant" type="checkbox" onchange="toggleOptimizerOption('keepFreshAtGiant')" class="rounded cursor-pointer" />
+              <span>Prefer Giant for fresh deli/herbs</span>
+            </label>
+          </div>
+          <button type="button" onclick="optimizeShoppingStores(true)" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer">&#9889; Apply Optimal Split</button>
         </div>
         <div id="ws-enabled-stores" class="flex flex-wrap items-center gap-1.5"></div>
         <div id="ws-preview-banner" class="surface-card rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2"></div>
@@ -1299,7 +1307,7 @@ Whole Milk, 1 gal"></textarea>
 
       <!-- Collapsible JSON Importer -->
       <div id="ws-import-box" class="hidden px-4 py-2.5 border-b border-card surface-content space-y-2 text-xs">
-        <div class="text-muted">Paste a weekly sales JSON array (for Giant, Whole Foods, Amazon Fresh, Costco, Trader Joe's, Wegmans, or Harris Teeter):</div>
+        <div class="text-muted">Paste a weekly sales JSON array (for Amazon Grocery, Costco, Wegmans, Giant, Whole Foods, Trader Joe's, or Harris Teeter):</div>
         <textarea id="ws-import-json" rows="3" placeholder='[{"store":"Wegmans","item":"strawberries","salePrice":2.49,"regularPrice":4.59,"unit":"lb","validThru":"This Week","note":"Weekly Ad"}]' class="input-field rounded-lg p-2 w-full font-mono text-[11px]"></textarea>
         <div class="flex items-center justify-between gap-2">
           <button type="button" onclick="resetDefaultWeeklySales()" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer">Reset Default Deals</button>
@@ -1313,12 +1321,12 @@ Whole Milk, 1 gal"></textarea>
       <!-- Quick Add Single Sale -->
       <form onsubmit="addWeeklySale(event)" class="p-3.5 border-t border-card surface-content flex flex-wrap items-center gap-1.5 text-xs">
         <select id="ws-new-store" class="input-field rounded-md px-2 py-1.5">
-          <option value="Giant">Giant #106</option>
-          <option value="Whole Foods">Whole Foods / Prime</option>
-          <option value="Amazon Fresh">Amazon Fresh</option>
+          <option value="Amazon Fresh">Amazon Grocery (Delivery)</option>
           <option value="Costco">Costco Delivery</option>
+          <option value="Wegmans">Wegmans Pickup</option>
+          <option value="Giant">Giant #106 (If Needed)</option>
+          <option value="Whole Foods">Whole Foods (Delivery)</option>
           <option value="Trader Joe's">Trader Joe's</option>
-          <option value="Wegmans">Wegmans</option>
           <option value="Harris Teeter">Harris Teeter</option>
         </select>
         <input id="ws-new-item" type="text" required placeholder="Ingredient (e.g., blueberries)" list="dl-ingredients" class="input-field rounded-md px-2.5 py-1.5 flex-1 min-w-[140px]" />
@@ -1351,14 +1359,15 @@ Whole Milk, 1 gal"></textarea>
     const STORAGE_KEY = 'baatz_family_meal_planner_v9';
     const LEGACY_KEYS = ['baatz_family_meal_planner_v8', 'baatz_family_meal_planner_v7', 'baatz_family_meal_planner_v6', 'baatz_family_meal_planner_v5'];
     const STORES = [
-      { id: 'Giant',         label: 'Giant #106',      short: 'Giant',   primary: true,  mode: 'in-person', badgeClass: 'badge-giant',   searchUrl: q => `https://giantfood.com/product-search/${encodeURIComponent(q)}` },
-      { id: 'Amazon Fresh',  label: 'Amazon Fresh',    short: 'Fresh',   primary: true,  mode: 'delivery',  badgeClass: 'badge-fresh',   searchUrl: q => `https://www.amazon.com/s?k=${encodeURIComponent(q)}&i=amazonfresh` },
-      { id: 'Whole Foods',   label: 'Whole Foods',     short: 'WF',      primary: true,  mode: 'delivery',  badgeClass: 'badge-wf',      searchUrl: q => `https://www.amazon.com/s?k=${encodeURIComponent(q)}&i=wholefoods` },
-      { id: 'Costco',        label: 'Costco Delivery', short: 'Costco',  primary: true,  mode: 'delivery',  badgeClass: 'badge-costco',  searchUrl: q => `https://sameday.costco.com/store/costco/s?k=${encodeURIComponent(q)}` },
-      { id: "Trader Joe's",  label: "Trader Joe's",    short: "TJ's",    primary: true,  mode: 'in-person', badgeClass: 'badge-tj',      searchUrl: q => `https://www.traderjoes.com/home/search?q=${encodeURIComponent(q)}&section=products` },
-      { id: 'Wegmans',       label: 'Wegmans',         short: 'Wegmans', primary: true,  mode: 'delivery',  badgeClass: 'badge-wegmans', searchUrl: q => `https://www.wegmans.com/shop/search?query=${encodeURIComponent(q)}` },
-      { id: 'Harris Teeter', label: 'Harris Teeter',   short: 'HT',      primary: true,  mode: 'in-person', badgeClass: 'badge-ht',      searchUrl: q => `https://www.harristeeter.com/search?query=${encodeURIComponent(q)}` }
+      { id: 'Amazon Fresh',  label: 'Amazon Grocery Delivery', short: 'Amazon',  primary: true,  mode: 'delivery',  modeTag: 'Delivery',  badgeClass: 'badge-fresh',   searchUrl: q => `https://www.amazon.com/s?k=${encodeURIComponent(q)}&i=amazonfresh` },
+      { id: 'Costco',        label: 'Costco Delivery',         short: 'Costco',  primary: true,  mode: 'delivery',  modeTag: 'Delivery',  badgeClass: 'badge-costco',  searchUrl: q => `https://sameday.costco.com/store/costco/s?k=${encodeURIComponent(q)}` },
+      { id: 'Wegmans',       label: 'Wegmans Pickup',          short: 'Wegmans', primary: true,  mode: 'pickup',    modeTag: 'Pickup',    badgeClass: 'badge-wegmans', searchUrl: q => `https://www.wegmans.com/shop/search?query=${encodeURIComponent(q)}` },
+      { id: 'Giant',         label: 'Giant #106 (If Needed)',  short: 'Giant',   primary: true,  mode: 'in-person', modeTag: 'If Needed', badgeClass: 'badge-giant',   searchUrl: q => `https://giantfood.com/product-search/${encodeURIComponent(q)}` },
+      { id: 'Whole Foods',   label: 'Whole Foods Delivery',    short: 'WF',      primary: false, mode: 'delivery',  modeTag: 'Delivery',  badgeClass: 'badge-wf',      searchUrl: q => `https://www.amazon.com/s?k=${encodeURIComponent(q)}&i=wholefoods` },
+      { id: "Trader Joe's",  label: "Trader Joe's",            short: "TJ's",    primary: false, mode: 'in-person', modeTag: 'In-Person', badgeClass: 'badge-tj',      searchUrl: q => `https://www.traderjoes.com/home/search?q=${encodeURIComponent(q)}&section=products` },
+      { id: 'Harris Teeter', label: 'Harris Teeter',           short: 'HT',      primary: false, mode: 'in-person', modeTag: 'In-Person', badgeClass: 'badge-ht',      searchUrl: q => `https://www.harristeeter.com/search?query=${encodeURIComponent(q)}` }
     ];
+    const DEFAULT_OPTIMIZER_STORES = ['Amazon Fresh', 'Costco', 'Wegmans', 'Giant'];
     const PRIMARY_CYCLE_STORES = STORES.map(s => s.id);
     const STORE_MAP = new Map(STORES.map(s => [s.id, s]));
     const TRIP_WINDOWS = [
@@ -1389,6 +1398,18 @@ Whole Milk, 1 gal"></textarea>
 
     // Live verified weekly sales & everyday value deals across Potomac 20854 stores
     const DEFAULT_WEEKLY_SALES = [
+      // AMAZON GROCERY DELIVERY (Amazon Grocery / Fresh Prime Everyday & Weekly Wins)
+      { id: 'ws-ag-pasta',  store: 'Amazon Fresh', item: 'pasta', aliases: ['spaghetti', 'penne', 'rotini', 'orzo'], salePrice: 0.99, regularPrice: 2.19, unit: 'box', validThru: 'Prime Deal', note: 'Amazon Grocery Pasta ($0.99/lb)', active: true },
+      { id: 'ws-ag-marin',  store: 'Amazon Fresh', item: 'marinara sauce', aliases: ['pasta sauce', 'tomato sauce', 'pizza sauce'], salePrice: 1.99, regularPrice: 4.29, unit: 'jar', validThru: 'Prime Deal', note: 'Amazon Grocery Marinara 24oz', active: true },
+      { id: 'ws-ag-beans',  store: 'Amazon Fresh', item: 'black beans', aliases: ['kidney beans', 'chickpeas', 'cannellini beans', 'pinto beans', 'canned tomatoes'], salePrice: 0.85, regularPrice: 1.49, unit: 'can', validThru: 'Prime Deal', note: 'Amazon Grocery Canned Beans & Tomatoes', active: true },
+      { id: 'ws-ag-eggs',   store: 'Amazon Fresh', item: 'eggs', aliases: ['large eggs', 'brown eggs'], salePrice: 3.19, regularPrice: 4.99, unit: 'dozen', validThru: 'Prime Deal', note: 'Amazon Grocery Cage-Free Dozen', active: true },
+      { id: 'ws-ag-butter', store: 'Amazon Fresh', item: 'butter', aliases: ['unsalted butter', 'salted butter'], salePrice: 3.29, regularPrice: 4.69, unit: 'lb', validThru: 'Prime Deal', note: 'Amazon Grocery Butter 16oz', active: true },
+      { id: 'ws-ag-ched',   store: 'Amazon Fresh', item: 'shredded cheddar cheese', aliases: ['cheddar cheese', 'shredded cheese', 'shredded mozzarella', 'sliced cheddar or provolone cheese'], salePrice: 2.29, regularPrice: 4.74, unit: 'bag', validThru: 'Prime Deal', note: 'Amazon Grocery Shredded Cheese 8oz', active: true },
+      { id: 'ws-ag-tort',   store: 'Amazon Fresh', item: 'flour tortillas', aliases: ['tortillas', 'corn tortillas'], salePrice: 2.19, regularPrice: 3.79, unit: 'pack', validThru: 'Prime Deal', note: 'Amazon Grocery Soft Tortillas', active: true },
+      { id: 'ws-ag-avo',    store: 'Amazon Fresh', item: 'avocado', aliases: ['avocados', 'hass avocados'], salePrice: 1.15, regularPrice: 2.00, unit: 'each', validThru: 'Prime Deal', note: 'Amazon Grocery Hass Avocados w/ Prime', active: true },
+      { id: 'ws-ag-oats',   store: 'Amazon Fresh', item: 'rolled oats', aliases: ['oatmeal', 'oats', 'old-fashioned oats'], salePrice: 2.69, regularPrice: 4.49, unit: 'canister', validThru: 'Prime Deal', note: 'Amazon Grocery Old Fashioned Oats 42oz', active: true },
+      { id: 'ws-ag-hummus', store: 'Amazon Fresh', item: 'hummus', aliases: ['classic hummus'], salePrice: 2.79, regularPrice: 4.99, unit: 'tub', validThru: 'Prime Deal', note: 'Amazon Grocery / Fresh Hummus 10oz', active: true },
+
       // GIANT #106 WEEKLY AD (Fri Dec 4 - Thu Dec 10, 2026)
       { id: 'ws-g-berries', store: 'Giant', item: 'blueberries', aliases: ['raspberries', 'blackberries', 'berries', 'fresh berries'], salePrice: 1.99, regularPrice: 4.92, unit: 'pint', validThru: 'Dec 10', note: 'Giant Weekly Ad ($1.99/ea!)', active: true },
       { id: 'ws-g-beef',    store: 'Giant', item: 'ground beef', aliases: ['80% lean ground beef', 'lean ground beef'], salePrice: 3.99, regularPrice: 7.79, unit: 'lb', validThru: 'Dec 10', note: 'Giant Weekly Ad (80% Lean)', active: true },
@@ -1413,7 +1434,7 @@ Whole Milk, 1 gal"></textarea>
       { id: 'ws-g-flour',   store: 'Giant', item: 'all-purpose flour', aliases: ['all purpose flour', 'chocolate chips', 'granulated sugar', 'white sugar'], salePrice: 1.49, regularPrice: 3.49, unit: 'bag', validThru: 'Dec 10', note: 'Giant Baking Buy-3 Deal', active: true },
       { id: 'ws-g-frtsnk',  store: 'Giant', item: 'fruit snacks', aliases: ['granola bars', 'nutri-grain'], salePrice: 2.49, regularPrice: 3.99, unit: 'box', validThru: 'Dec 10', note: 'Nutri-Grain $1.99 / Fruit Snacks $3', active: true },
 
-      // WHOLE FOODS / AMAZON FRESH PRIME DEALS (Dec 2 - Dec 8, 2026)
+      // WHOLE FOODS PRIME DEALS (Dec 2 - Dec 8, 2026)
       { id: 'ws-wf-raos',   store: 'Whole Foods', item: 'marinara sauce', aliases: ['pasta sauce', 'tomato sauce', 'pizza sauce'], salePrice: 5.99, regularPrice: 8.99, unit: 'jar', validThru: 'Dec 8', note: "Rao's 24oz w/ Prime (vs $6.99 Giant)", active: true },
       { id: 'ws-wf-avo',    store: 'Whole Foods', item: 'avocado', aliases: ['avocados', 'hass avocados'], salePrice: 1.25, regularPrice: 2.00, unit: 'each', validThru: 'Dec 8', note: 'Hass Avocados 4/$5 w/ Prime', active: true },
       { id: 'ws-wf-apple',  store: 'Whole Foods', item: 'apples', aliases: ['apple slices', 'cosmic crisp apples', 'organic apples'], salePrice: 2.69, regularPrice: 3.49, unit: 'lb', validThru: 'Dec 8', note: 'Organic Cosmic Crisp w/ Prime', active: true },
@@ -1445,14 +1466,14 @@ Whole Milk, 1 gal"></textarea>
       { id: 'ws-tj-piz',    store: "Trader Joe's", item: 'fresh pizza dough', aliases: ['pizza dough', 'white pizza dough'], salePrice: 1.49, regularPrice: 2.25, unit: 'each', validThru: 'Everyday', note: "TJ's Fresh Pizza Dough ($1.49)", active: true },
       { id: 'ws-tj-parm',   store: "Trader Joe's", item: 'parmesan', aliases: ['grated parmesan cheese', 'parmesan cheese'], salePrice: 3.49, regularPrice: 4.99, unit: 'wedge', validThru: 'Everyday', note: "TJ's Shaved/Grated Parmigiano", active: true },
 
-      // WEGMANS (Rockville / Germantown Family Pack & Store Brand Everyday Wins)
-      { id: 'ws-weg-chk',   store: 'Wegmans', item: 'boneless skinless chicken breasts', aliases: ['chicken breast', 'chicken breasts', 'chicken breasts or thighs'], salePrice: 2.49, regularPrice: 5.24, unit: 'lb', validThru: 'Everyday', note: 'Wegmans Family Pack ($2.49/lb)', active: true },
-      { id: 'ws-weg-milk',  store: 'Wegmans', item: 'milk', aliases: ['whole milk', '2% milk'], salePrice: 3.29, regularPrice: 4.89, unit: 'gal', validThru: 'Everyday', note: 'Wegmans Gallon Milk Everyday Low', active: true },
-      { id: 'ws-weg-sal',   store: 'Wegmans', item: 'mixed salad greens', aliases: ['baby spinach', 'spring mix', 'salad greens', 'spinach'], salePrice: 3.49, regularPrice: 5.49, unit: 'clamshell', validThru: 'Everyday', note: 'Wegmans Organic Greens Family Pack', active: true },
-      { id: 'ws-weg-yog',   store: 'Wegmans', item: 'greek yogurt', aliases: ['plain greek yogurt', 'yogurt'], salePrice: 3.79, regularPrice: 5.49, unit: '32oz', validThru: 'Everyday', note: 'Wegmans 32oz Plain/Vanilla Greek', active: true },
-      { id: 'ws-weg-bread', store: 'Wegmans', item: 'sandwich bread', aliases: ['whole wheat bread', 'sourdough bread', 'bread'], salePrice: 2.49, regularPrice: 4.49, unit: 'loaf', validThru: 'Everyday', note: 'Wegmans Bakery / 100% Whole Wheat', active: true },
-      { id: 'ws-weg-broth', store: 'Wegmans', item: 'chicken broth', aliases: ['vegetable broth', 'beef broth', 'broth'], salePrice: 1.49, regularPrice: 2.99, unit: 'carton', validThru: 'Everyday', note: 'Wegmans Organic Broth 32oz', active: true },
-      { id: 'ws-weg-rice',  store: 'Wegmans', item: 'rice', aliases: ['jasmine rice', 'white rice', 'brown rice'], salePrice: 2.49, regularPrice: 3.99, unit: 'bag', validThru: 'Everyday', note: 'Wegmans Jasmine / Long Grain 2lb', active: true },
+      // WEGMANS PICKUP (Rockville / Germantown In-Store Pickup Pricing & Family Packs)
+      { id: 'ws-weg-chk',   store: 'Wegmans', item: 'boneless skinless chicken breasts', aliases: ['chicken breast', 'chicken breasts', 'chicken breasts or thighs'], salePrice: 2.49, regularPrice: 5.24, unit: 'lb', validThru: 'Everyday', note: 'Wegmans Pickup Family Pack ($2.49/lb)', active: true },
+      { id: 'ws-weg-milk',  store: 'Wegmans', item: 'milk', aliases: ['whole milk', '2% milk'], salePrice: 3.29, regularPrice: 4.89, unit: 'gal', validThru: 'Everyday', note: 'Wegmans Pickup Gallon Milk Everyday Low', active: true },
+      { id: 'ws-weg-sal',   store: 'Wegmans', item: 'mixed salad greens', aliases: ['baby spinach', 'spring mix', 'salad greens', 'spinach'], salePrice: 3.49, regularPrice: 5.49, unit: 'clamshell', validThru: 'Everyday', note: 'Wegmans Pickup Organic Greens Family Pack', active: true },
+      { id: 'ws-weg-yog',   store: 'Wegmans', item: 'greek yogurt', aliases: ['plain greek yogurt', 'yogurt'], salePrice: 3.79, regularPrice: 5.49, unit: '32oz', validThru: 'Everyday', note: 'Wegmans Pickup 32oz Plain/Vanilla Greek', active: true },
+      { id: 'ws-weg-bread', store: 'Wegmans', item: 'sandwich bread', aliases: ['whole wheat bread', 'sourdough bread', 'bread'], salePrice: 2.49, regularPrice: 4.49, unit: 'loaf', validThru: 'Everyday', note: 'Wegmans Pickup Bakery / 100% Whole Wheat', active: true },
+      { id: 'ws-weg-broth', store: 'Wegmans', item: 'chicken broth', aliases: ['vegetable broth', 'beef broth', 'broth'], salePrice: 1.49, regularPrice: 2.99, unit: 'carton', validThru: 'Everyday', note: 'Wegmans Pickup Organic Broth 32oz', active: true },
+      { id: 'ws-weg-rice',  store: 'Wegmans', item: 'rice', aliases: ['jasmine rice', 'white rice', 'brown rice'], salePrice: 2.49, regularPrice: 3.99, unit: 'bag', validThru: 'Everyday', note: 'Wegmans Pickup Jasmine / Long Grain 2lb', active: true },
 
       // HARRIS TEETER (Potomac / Darnestown VIC Weekly Ad & e-VIC Deals)
       { id: 'ws-ht-berr',   store: 'Harris Teeter', item: 'strawberries', aliases: ['blueberries', 'raspberries', 'blackberries', 'fresh berries'], salePrice: 2.50, regularPrice: 4.99, unit: 'pack', validThru: 'Weekly VIC', note: 'HT VIC Berries BOGO / 2 for $5', active: true },
@@ -5173,9 +5194,11 @@ Whole Milk, 1 gal"></textarea>
         includeSchoolLunches: true,
         hideOnHand: true,
         showSources: true,
-        keepFreshAtGiant: true,
+        keepFreshAtGiant: false,
+        giantOnlyIfNeeded: true,
         includeCostco: true,
-        enabledOptimizerStores: STORES.map(s => s.id),
+        optimizerStackVersion: 2,
+        enabledOptimizerStores: [...DEFAULT_OPTIMIZER_STORES],
         storeOverrides: {},
         weeklySales: JSON.parse(JSON.stringify(DEFAULT_WEEKLY_SALES)),
         ingredientCatalog: JSON.parse(JSON.stringify(DEFAULT_INGREDIENT_CATALOG)),
@@ -5232,7 +5255,7 @@ Whole Milk, 1 gal"></textarea>
       if (!Array.isArray(parsed.weeklySales) || !parsed.weeklySales.length) {
         parsed.weeklySales = JSON.parse(JSON.stringify(DEFAULT_WEEKLY_SALES));
       } else {
-        // Append any newly added store deals (e.g., Trader Joe's, Wegmans, Harris Teeter) without overwriting user edits
+        // Append any newly added store deals (Amazon Grocery, TJ's, Wegmans, Harris Teeter) without overwriting user edits
         const existingSaleIds = new Set(parsed.weeklySales.map(s => s.id));
         for (const defSale of DEFAULT_WEEKLY_SALES) {
           if (!existingSaleIds.has(defSale.id)) {
@@ -5273,16 +5296,25 @@ Whole Milk, 1 gal"></textarea>
       if (typeof parsed.hideOnHand !== 'boolean') parsed.hideOnHand = parsed.hidePantry !== false;
       if (!parsed.storeFilter) parsed.storeFilter = 'ALL';
       if (!parsed.tripWindow) parsed.tripWindow = 'ALL';
-      if (!parsed.exportStore) parsed.exportStore = 'Giant';
+      if (!parsed.exportStore) parsed.exportStore = 'Wegmans';
       if (!parsed.inventorySubtab) parsed.inventorySubtab = 'onhand';
       if (!parsed.inventoryZoneFilter) parsed.inventoryZoneFilter = 'ALL';
       if (!parsed.storeOverrides || typeof parsed.storeOverrides !== 'object') parsed.storeOverrides = {};
-      if (typeof parsed.keepFreshAtGiant !== 'boolean') parsed.keepFreshAtGiant = true;
-      if (!Array.isArray(parsed.enabledOptimizerStores) || !parsed.enabledOptimizerStores.length) {
-        parsed.enabledOptimizerStores = STORES.map(s => s.id).filter(id => !(parsed.includeCostco === false && id === 'Costco'));
+      if ((parsed.optimizerStackVersion || 1) < 2) {
+        // Apply updated preferred stack: Amazon Grocery (Delivery), Costco (Delivery), Wegmans (Pickup), Giant (If Needed)
+        parsed.enabledOptimizerStores = [...DEFAULT_OPTIMIZER_STORES];
+        parsed.giantOnlyIfNeeded = true;
+        parsed.keepFreshAtGiant = false;
+        parsed.optimizerStackVersion = 2;
       } else {
-        parsed.enabledOptimizerStores = parsed.enabledOptimizerStores.filter(id => STORE_MAP.has(id));
-        if (!parsed.enabledOptimizerStores.length) parsed.enabledOptimizerStores = STORES.map(s => s.id);
+        if (typeof parsed.keepFreshAtGiant !== 'boolean') parsed.keepFreshAtGiant = false;
+        if (typeof parsed.giantOnlyIfNeeded !== 'boolean') parsed.giantOnlyIfNeeded = true;
+        if (!Array.isArray(parsed.enabledOptimizerStores) || !parsed.enabledOptimizerStores.length) {
+          parsed.enabledOptimizerStores = [...DEFAULT_OPTIMIZER_STORES];
+        } else {
+          parsed.enabledOptimizerStores = parsed.enabledOptimizerStores.filter(id => STORE_MAP.has(id));
+          if (!parsed.enabledOptimizerStores.length) parsed.enabledOptimizerStores = [...DEFAULT_OPTIMIZER_STORES];
+        }
       }
       parsed.includeCostco = parsed.enabledOptimizerStores.includes('Costco');
       if (parsed.currentView === 'pantry') parsed.currentView = 'inventory';
@@ -6151,8 +6183,8 @@ Whole Milk, 1 gal"></textarea>
     function getEnabledOptimizerStores() {
       const list = Array.isArray(state?.enabledOptimizerStores) && state.enabledOptimizerStores.length
         ? state.enabledOptimizerStores.filter(id => STORE_MAP.has(id))
-        : STORES.map(s => s.id).filter(id => !(state?.includeCostco === false && id === 'Costco'));
-      return list.length ? list : ['Giant'];
+        : DEFAULT_OPTIMIZER_STORES.filter(id => !(state?.includeCostco === false && id === 'Costco'));
+      return list.length ? list : ['Wegmans'];
     }
 
     function evaluateItemAcross3Stores(label, normKey, aisle, unitsMap) {
@@ -6164,19 +6196,23 @@ Whole Milk, 1 gal"></textarea>
       const enabled = getEnabledOptimizerStores();
       const enabledSet = new Set(enabled);
 
-      // Everyday Potomac 20854 baseline multipliers vs Giant #106 (1.00) before weekly ads
+      // Everyday Potomac 20854 baseline multipliers vs Giant #106 (1.00) before weekly ads:
+      // - Wegmans Pickup uses in-store prices (no delivery markup), very strong on Produce/Bakery/Meat/Dairy
+      // - Amazon Grocery Delivery is strong on Pantry, Baking, Kids/Household & Dairy staples
+      // - Costco Delivery wins on bulk-eligible staples & proteins
       const isWfSpecialty = /organic|hummus|pita|basil|salmon|meatball|veggie burger|maple syrup|salami|365/.test(lbl);
       const isTjStrong = aisle === 'Frozen' || aisle === 'Pantry & Dry Goods' || aisle === 'Baking & Spices'
         || /cheese|hummus|pasta|marinara|salsa|nut|almond|peanut|pretzel|cracker|tortilla|pita|yogurt|granola|bagel|sausage|meatball|olive oil|peanut butter|seltzer|chocolate|pizza dough|banana/.test(lbl);
-      const isWegStrong = aisle === 'Produce' || aisle === 'Bakery & Bread' || aisle === 'Meat & Protein' || aisle === 'Dairy & Eggs' || aisle === 'Pantry & Dry Goods';
+      const isAmzStrong = aisle === 'Pantry & Dry Goods' || aisle === 'Baking & Spices' || aisle === 'Kids & Household';
+      const isWegPickupStrong = aisle === 'Produce' || aisle === 'Bakery & Bread' || aisle === 'Meat & Protein' || aisle === 'Dairy & Eggs';
 
       const costsByStore = {
         'Giant': baseGiant,
-        'Amazon Fresh': baseGiant * (aisle === 'Pantry & Dry Goods' || aisle === 'Dairy & Eggs' ? 0.98 : 1.04),
+        'Amazon Fresh': baseGiant * (isAmzStrong ? 0.92 : aisle === 'Dairy & Eggs' ? 0.95 : 0.99),
         'Whole Foods': baseGiant * (isWfSpecialty ? 0.96 : 1.06),
         'Costco': bulkOk ? baseGiant * 0.78 : Infinity,
         "Trader Joe's": baseGiant * (isTjStrong ? 0.87 : 0.97),
-        'Wegmans': baseGiant * (isWegStrong ? 0.93 : 0.96),
+        'Wegmans': baseGiant * (isWegPickupStrong ? 0.90 : 0.94),
         'Harris Teeter': baseGiant * 0.99
       };
       const salesByStore = {};
@@ -6200,14 +6236,22 @@ Whole Milk, 1 gal"></textarea>
         }
       }
       if (!candidates.length) {
-        const fallbackStore = enabled[0] || 'Giant';
+        const fallbackStore = enabled[0] || 'Wegmans';
         candidates.push({ store: fallbackStore, cost: baseGiant, sale: salesByStore[fallbackStore] || null });
       }
       candidates.sort((a, b) => a.cost - b.cost);
 
       let winner = candidates[0];
-      // If keepFreshAtGiant is on and Giant is enabled, keep Alex's fresh/deli items at Giant unless another store beats Giant by >=20%
-      if (state.keepFreshAtGiant !== false && freshPref && enabledSet.has('Giant') && winner.store !== 'Giant') {
+      // Giant (If Needed) rule: only send an item to Giant when Giant beats your best Delivery/Pickup store by >=20% (big weekly ad deal)
+      const nonGiantCandidates = candidates.filter(c => c.store !== 'Giant');
+      if (state.giantOnlyIfNeeded !== false && winner.store === 'Giant' && nonGiantCandidates.length > 0) {
+        const bestPrimary = nonGiantCandidates[0];
+        if ((bestPrimary.cost - winner.cost) / bestPrimary.cost < 0.20) {
+          winner = bestPrimary;
+        }
+      }
+      // Optional override: if keepFreshAtGiant is explicitly checked, prefer Giant for fresh deli/herbs unless beaten by >=20%
+      if (state.keepFreshAtGiant === true && freshPref && enabledSet.has('Giant') && winner.store !== 'Giant') {
         const gCost = costsByStore['Giant'];
         if ((gCost - winner.cost) / gCost < 0.20) {
           winner = { store: 'Giant', cost: gCost, sale: salesByStore['Giant'] };
@@ -6423,6 +6467,7 @@ Whole Milk, 1 gal"></textarea>
       STORES.forEach(s => { storeCounts[s.id] = 0; });
       let giantBaseline = 0, currentAssignedCost = 0, optimalCost = 0;
       let costcoSubtotal = 0, costcoSavings = 0, costcoCount = 0, saleMatchCount = 0;
+      let giantSubtotal = 0, giantDealSavings = 0;
       for (const it of allItems) {
         storeCounts[it.store] = (storeCounts[it.store] || 0) + 1;
         giantBaseline += it.eval3.giantRegular;
@@ -6433,6 +6478,9 @@ Whole Milk, 1 gal"></textarea>
           costcoCount++;
           costcoSubtotal += it.estCost;
           costcoSavings += Math.max(0, it.eval3.giantRegular - it.estCost);
+        } else if (it.store === 'Giant') {
+          giantSubtotal += it.estCost;
+          giantDealSavings += Math.max(0, it.eval3.giantRegular - it.estCost);
         }
       }
       const giantCount = storeCounts['Giant'] || 0;
@@ -6462,6 +6510,9 @@ Whole Milk, 1 gal"></textarea>
         costcoSubtotal,
         costcoSavings,
         costcoCount,
+        giantCount,
+        giantSubtotal,
+        giantDealSavings,
         saleMatchCount
       };
 
@@ -7847,13 +7898,20 @@ Whole Milk, 1 gal"></textarea>
         }
       }
 
-      // Per-Store Optimizer Toggle Pills (all 7 stores)
+      // Per-Store Optimizer Toggle Pills with Delivery / Pickup / If Needed tags
       const optStoresEl = document.getElementById('shop-optimizer-stores');
       if (optStoresEl) {
+        const giantOnlyOn = state.giantOnlyIfNeeded !== false;
         optStoresEl.innerHTML = `<span class="text-[11px] text-muted font-medium mr-0.5">Optimize using:</span>` + STORES.map(s => {
           const on = enabledSet.has(s.id);
-          return `<button type="button" onclick="toggleOptimizerStore('${escJs(s.id)}')" class="text-[11px] px-2 py-0.5 rounded-full font-medium cursor-pointer transition-opacity ${on ? s.badgeClass : 'pill-inactive opacity-50 line-through'}" title="${on ? 'Included in optimizer — click to exclude' : 'Excluded from optimizer — click to include'}">${on ? '&#10003; ' : ''}${escapeHtml(s.short)}</button>`;
-        }).join('');
+          const tag = s.modeTag ? ` · ${s.modeTag}` : '';
+          return `<button type="button" onclick="toggleOptimizerStore('${escJs(s.id)}')" class="text-[11px] px-2 py-0.5 rounded-full font-medium cursor-pointer transition-opacity ${on ? s.badgeClass : 'pill-inactive opacity-50 line-through'}" title="${escapeHtml(s.label)} — ${on ? 'included in optimizer (click to exclude)' : 'excluded (click to include)'}">${on ? '&#10003; ' : ''}${escapeHtml(s.short)}${on && s.modeTag ? `<span class="opacity-75 font-normal">${escapeHtml(tag)}</span>` : ''}</button>`;
+        }).join('') + `
+          <label class="ml-auto inline-flex items-center gap-1.5 text-[11px] text-muted cursor-pointer select-none pl-1" title="Only sends an item to Giant #106 when a Giant ad deal beats Amazon Grocery Delivery, Costco Delivery &amp; Wegmans Pickup by 20%+">
+            <input type="checkbox" ${giantOnlyOn ? 'checked' : ''} onchange="toggleGiantOnlyIfNeeded(this.checked)" class="rounded cursor-pointer" />
+            <span>Giant only if needed (&ge;20% deal)</span>
+          </label>
+        `;
       }
 
       // Trip Window Pills (Full Week / Trip 1 Mon-Wed / Trip 2 Thu-Sun)
@@ -7865,17 +7923,17 @@ Whole Milk, 1 gal"></textarea>
         `).join('');
       }
 
-      // All-Store Filter Pills (All + all 7 Potomac 20854 stores)
+      // All-Store Filter Pills (All + all 7 Potomac 20854 stores with fulfillment tooltips)
       const sf = state.storeFilter || 'ALL';
-      const pills = [{ id: 'ALL', label: `All (${totalAllStores})` }];
+      const pills = [{ id: 'ALL', label: `All (${totalAllStores})`, title: 'All stores' }];
       STORES.forEach(s => {
-        pills.push({ id: s.id, label: `${s.short} (${storeCounts[s.id] || 0})` });
+        pills.push({ id: s.id, label: `${s.short} (${storeCounts[s.id] || 0})`, title: s.label });
       });
       if (sf === 'FRESH_WF') {
-        pills.push({ id: 'FRESH_WF', label: `Fresh/WF (${freshWfCount})` });
+        pills.push({ id: 'FRESH_WF', label: `Amazon/WF (${freshWfCount})`, title: 'Amazon Grocery & Whole Foods' });
       }
       document.getElementById('store-filter-bar').innerHTML = pills.map(b => `
-        <button type="button" onclick="setStoreFilter('${escJs(b.id)}')" class="px-2.5 py-1 rounded-full font-medium cursor-pointer tabular-nums shrink-0 ${sf === b.id ? 'pill-active' : 'pill-inactive'}">${escapeHtml(b.label)}</button>
+        <button type="button" onclick="setStoreFilter('${escJs(b.id)}')" title="${escapeHtml(b.title)}" class="px-2.5 py-1 rounded-full font-medium cursor-pointer tabular-nums shrink-0 ${sf === b.id ? 'pill-active' : 'pill-inactive'}">${escapeHtml(b.label)}</button>
       `).join('');
 
       // Costco Delivery Efficiency Hint Bar
@@ -7887,9 +7945,22 @@ Whole Milk, 1 gal"></textarea>
           cBar.className = 'no-print px-3.5 py-1.5 border-b border-card text-[11px] flex flex-wrap items-center justify-between gap-1.5 ' + (hitsMin ? 'badge-costco' : 'badge-warning');
           cBar.innerHTML = hitsMin
             ? `<span>&#10003; <strong>Costco Delivery:</strong> ${optimizerStats.costcoCount} items (~${formatMoneyShort(optimizerStats.costcoSubtotal)}) hits $35 min &middot; saves ~${formatMoneyShort(optimizerStats.costcoSavings)}</span>`
-            : `<span><strong>Costco only ~${formatMoneyShort(optimizerStats.costcoSubtotal)}</strong> (&lt;$35 min for Same-Day)</span><button type="button" onclick="rollCostcoIntoOtherStores()" class="underline font-semibold cursor-pointer">Skip Costco this week &rarr;</button>`;
+            : `<span><strong>Costco Delivery only ~${formatMoneyShort(optimizerStats.costcoSubtotal)}</strong> (&lt;$35 min for Same-Day)</span><button type="button" onclick="rollCostcoIntoOtherStores()" class="underline font-semibold cursor-pointer">Skip Costco this week &rarr;</button>`;
         } else {
           cBar.classList.add('hidden');
+        }
+      }
+
+      // Giant (If Needed) Hint Bar
+      const gBar = document.getElementById('giant-hint-bar');
+      if (gBar) {
+        const hasOtherEnabled = enabledStores.some(id => id !== 'Giant');
+        if (optimizerStats.giantCount > 0 && state.giantOnlyIfNeeded !== false && hasOtherEnabled) {
+          gBar.classList.remove('hidden');
+          gBar.className = 'no-print px-3.5 py-1.5 border-b border-card text-[11px] flex flex-wrap items-center justify-between gap-1.5 badge-giant';
+          gBar.innerHTML = `<span>&#128722; <strong>Giant #106 (If Needed):</strong> ${optimizerStats.giantCount} item${optimizerStats.giantCount === 1 ? '' : 's'} (~${formatMoneyShort(optimizerStats.giantSubtotal)})${optimizerStats.giantDealSavings >= 1 ? ' · saves ~' + formatMoneyShort(optimizerStats.giantDealSavings) + ' on Giant ad deals' : ''}</span><button type="button" onclick="rollGiantIntoOtherStores()" class="underline font-semibold cursor-pointer">Skip Giant this week &rarr;</button>`;
+        } else {
+          gBar.classList.add('hidden');
         }
       }
 
@@ -10204,6 +10275,18 @@ Whole Milk, 1 gal"></textarea>
       showToast(`${current.has(storeId) ? 'Included' : 'Excluded'} ${sInfo.label} (${state.enabledOptimizerStores.length} active store${state.enabledOptimizerStores.length === 1 ? '' : 's'})`);
     }
 
+    function toggleGiantOnlyIfNeeded(checked) {
+      state.giantOnlyIfNeeded = !!checked;
+      if (state.giantOnlyIfNeeded) state.keepFreshAtGiant = false;
+      saveState();
+      renderAll();
+      const wsModal = document.getElementById('modal-weekly-sales');
+      if (wsModal && !wsModal.classList.contains('hidden')) renderWeeklySalesModal();
+      showToast(state.giantOnlyIfNeeded
+        ? 'Giant set to "If Needed" — only pulls ≥20% ad deals'
+        : 'Giant now competes equally with your other enabled stores');
+    }
+
     function optimizeShoppingStores(closeAfter = false) {
       const { allItems } = buildShoppingList('ALL');
       if (!state.storeOverrides) state.storeOverrides = {};
@@ -10222,27 +10305,49 @@ Whole Milk, 1 gal"></textarea>
       const { optimizerStats, storeCounts } = buildShoppingList('ALL');
       const parts = STORES
         .filter(s => (storeCounts[s.id] || 0) > 0)
-        .map(s => `${s.short} (${storeCounts[s.id]})`);
-      showToast(`Optimized across ${parts.length} store${parts.length === 1 ? '' : 's'}! ${parts.join(' · ')} — est. ~${formatMoneyShort(optimizerStats.activeSavings)} saved!`);
+        .map(s => `${s.short}${s.modeTag ? ' ' + s.modeTag : ''} (${storeCounts[s.id]})`);
+      showToast(`Optimized! ${parts.join(' · ')} — est. ~${formatMoneyShort(optimizerStats.activeSavings)} saved!`);
     }
 
     function rollCostcoIntoOtherStores() {
       const remainingStores = getEnabledOptimizerStores().filter(id => id !== 'Costco');
-      state.enabledOptimizerStores = remainingStores.length ? remainingStores : ['Giant'];
+      state.enabledOptimizerStores = remainingStores.length ? remainingStores : ['Wegmans'];
       state.includeCostco = false;
       const { allItems } = buildShoppingList('ALL');
       if (!state.storeOverrides) state.storeOverrides = {};
       let moved = 0;
       for (const it of allItems) {
         if (it.store === 'Costco') {
-          state.storeOverrides[it.normKey] = it.eval3?.bestStore || state.enabledOptimizerStores[0] || 'Giant';
+          state.storeOverrides[it.normKey] = it.eval3?.bestStore || state.enabledOptimizerStores[0] || 'Wegmans';
           moved++;
         }
       }
       saveState();
       renderAll();
       if (!document.getElementById('modal-weekly-sales').classList.contains('hidden')) renderWeeklySalesModal();
-      showToast(`Skipped Costco this week — rolled ${moved} item${moved === 1 ? '' : 's'} into your other enabled stores`);
+      showToast(`Skipped Costco Delivery this week — rolled ${moved} item${moved === 1 ? '' : 's'} into your other enabled stores`);
+    }
+
+    function rollGiantIntoOtherStores() {
+      const remainingStores = getEnabledOptimizerStores().filter(id => id !== 'Giant');
+      if (!remainingStores.length) {
+        showToast('Enable at least one other store before skipping Giant.');
+        return;
+      }
+      state.enabledOptimizerStores = remainingStores;
+      const { allItems } = buildShoppingList('ALL');
+      if (!state.storeOverrides) state.storeOverrides = {};
+      let moved = 0;
+      for (const it of allItems) {
+        if (it.store === 'Giant') {
+          state.storeOverrides[it.normKey] = it.eval3?.bestStore || remainingStores[0];
+          moved++;
+        }
+      }
+      saveState();
+      renderAll();
+      if (!document.getElementById('modal-weekly-sales').classList.contains('hidden')) renderWeeklySalesModal();
+      showToast(`Skipped Giant this week — rolled ${moved} item${moved === 1 ? '' : 's'} into Amazon Grocery Delivery, Costco Delivery & Wegmans Pickup`);
     }
 
     function openWeeklySalesModal() {
@@ -10256,9 +10361,19 @@ Whole Milk, 1 gal"></textarea>
     }
 
     function toggleOptimizerOption(key) {
+      if (key === 'giantOnlyIfNeeded') {
+        const el = document.getElementById('opt-giant-only-needed');
+        if (el) {
+          state.giantOnlyIfNeeded = el.checked;
+          if (state.giantOnlyIfNeeded) state.keepFreshAtGiant = false;
+        }
+      }
       if (key === 'keepFreshAtGiant') {
         const el = document.getElementById('opt-keep-fresh-giant');
-        if (el) state.keepFreshAtGiant = el.checked;
+        if (el) {
+          state.keepFreshAtGiant = el.checked;
+          if (state.keepFreshAtGiant) state.giantOnlyIfNeeded = false;
+        }
       }
       saveState();
       renderAll();
@@ -10310,7 +10425,7 @@ Whole Milk, 1 gal"></textarea>
       saveState();
       renderAll();
       renderWeeklySalesModal();
-      showToast(`Added ${store} deal: ${item} (${formatMoney(salePrice)}/${unit})`);
+      showToast(`Added ${getStoreInfo(store).label} deal: ${item} (${formatMoney(salePrice)}/${unit})`);
     }
 
     function toggleWeeklySalesImportBox() {
@@ -10357,26 +10472,29 @@ Whole Milk, 1 gal"></textarea>
     }
 
     function renderWeeklySalesModal() {
+      const giantOnlyEl = document.getElementById('opt-giant-only-needed');
+      if (giantOnlyEl) giantOnlyEl.checked = state.giantOnlyIfNeeded !== false;
       const keepFreshEl = document.getElementById('opt-keep-fresh-giant');
-      if (keepFreshEl) keepFreshEl.checked = state.keepFreshAtGiant !== false;
+      if (keepFreshEl) keepFreshEl.checked = state.keepFreshAtGiant === true;
 
       const enabledSet = new Set(getEnabledOptimizerStores());
       const wsStoresEl = document.getElementById('ws-enabled-stores');
       if (wsStoresEl) {
         wsStoresEl.innerHTML = `<span class="text-muted font-medium">Active stores:</span>` + STORES.map(s => {
           const on = enabledSet.has(s.id);
-          return `<button type="button" onclick="toggleOptimizerStore('${escJs(s.id)}')" class="px-2 py-0.5 rounded-full font-medium cursor-pointer transition-opacity ${on ? s.badgeClass : 'pill-inactive opacity-50 line-through'}">${on ? '&#10003; ' : ''}${escapeHtml(s.short)}</button>`;
+          const tag = s.modeTag ? ` · ${s.modeTag}` : '';
+          return `<button type="button" onclick="toggleOptimizerStore('${escJs(s.id)}')" class="px-2 py-0.5 rounded-full font-medium cursor-pointer transition-opacity ${on ? s.badgeClass : 'pill-inactive opacity-50 line-through'}">${on ? '&#10003; ' : ''}${escapeHtml(s.short)}${on && s.modeTag ? `<span class="opacity-75 font-normal">${escapeHtml(tag)}</span>` : ''}</button>`;
         }).join('');
       }
 
       const { allItems, optimizerStats } = buildShoppingList('ALL');
-      // Build dynamic preview split across all 7 stores
+      // Build dynamic preview split across active stores
       const bestCounts = {};
       STORES.forEach(s => { bestCounts[s.id] = 0; });
       let previewCostcoSub = 0;
       const matchedSaleIds = new Set();
       for (const it of allItems) {
-        const bs = it.eval3?.bestStore || 'Giant';
+        const bs = it.eval3?.bestStore || 'Wegmans';
         bestCounts[bs] = (bestCounts[bs] || 0) + 1;
         if (bs === 'Costco') previewCostcoSub += it.eval3.bestCost;
         (it.eval3?.allSales || []).forEach(s => matchedSaleIds.add(s.id));
@@ -10386,7 +10504,8 @@ Whole Milk, 1 gal"></textarea>
         .filter(s => (bestCounts[s.id] || 0) > 0)
         .map(s => {
           const extra = s.id === 'Costco' && previewCostcoSub > 0 ? ` (~${formatMoneyShort(previewCostcoSub)})` : '';
-          return `<span class="${s.badgeClass} px-2 py-0.5 rounded font-medium">${escapeHtml(s.short)}: ${bestCounts[s.id]}${extra}</span>`;
+          const modeTxt = s.modeTag ? ` ${s.modeTag}` : '';
+          return `<span class="${s.badgeClass} px-2 py-0.5 rounded font-medium">${escapeHtml(s.short)}${escapeHtml(modeTxt)}: ${bestCounts[s.id]}${extra}</span>`;
         }).join('');
 
       document.getElementById('ws-preview-banner').innerHTML = `

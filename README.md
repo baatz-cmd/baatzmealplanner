@@ -1,6 +1,6 @@
 # Baatz Family Meal Planner
 
-Collaborative weekly meal planner, Mon–Fri school box lunch planner (Zoe & Clara), `20854` Potomac **7-store** (`Giant #106`, `Amazon Fresh`, `Whole Foods`, `Costco Delivery`, `Trader Joe's`, `Wegmans`, `Harris Teeter`) price & nutrition catalog, kitchen inventory, Whole Foods order importer, Permanent Bench synced from Google Drive (69 recipes), and searchable **6,900+ recipe Food Blog Library** with offline cooking instructions.
+Collaborative weekly meal planner, Mon–Fri school box lunch planner (Zoe & Clara), `20854` Potomac store optimizer (default stack: **Amazon Grocery Delivery**, **Costco Delivery**, **Wegmans Pickup**, and **Giant #106 If Needed**, plus optional **Whole Foods**, **Trader Joe's**, and **Harris Teeter**), price & nutrition catalog, kitchen inventory, Whole Foods / grocery order importer, Permanent Bench synced from Google Drive (69 recipes), and searchable **6,900+ recipe Food Blog Library** with offline cooking instructions.
 
 ## Permanent Creation & Change Log (Strictly Append-Only)
 
