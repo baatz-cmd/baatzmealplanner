@@ -1,0 +1,85 @@
+name: Weekly Append-Only Recipe Scrape
+
+on:
+  schedule:
+    # Runs every Sunday at 11:00 UTC (6:00 AM EST / 7:00 AM EDT)
+    - cron: '0 11 * * 0'
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: 'Max NEW recipes to add per food blog (existing recipes are never deleted)'
+        required: false
+        default: '120'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-recipe-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape-and-append:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python & Node
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Record previous recipe count
+        id: prev
+        run: |
+          python3 - << 'EOF'
+          import json, os
+          count = 0
+          if os.path.exists("recipes_db.json"):
+              with open("recipes_db.json", encoding="utf-8") as f:
+                  count = len(json.load(f).get("recipes", []))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"count={count}\n")
+          print(f"Previous recipe count: {count}")
+          EOF
+
+      - name: Run polite append-only recipe collector
+        run: |
+          BATCH="${{ github.event.inputs.batch || '120' }}"
+          python3 scripts/scrape_recipes.py --batch "${BATCH}"
+
+      - name: Verify append-only invariant and JS syntax
+        id: verify
+        run: |
+          node --check recipes_db.js
+          python3 - << 'EOF'
+          import json, os
+          prev = int("${{ steps.prev.outputs.count }}")
+          with open("recipes_db.json", encoding="utf-8") as f:
+              data = json.load(f)
+          total = len(data.get("recipes", []))
+          added = total - prev
+          assert total >= prev, f"REFUSING UPDATE: total ({total}) < prev ({prev})"
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"total={total}\n")
+              out.write(f"added={added}\n")
+          print(f"Verified append-only growth: {prev} -> {total} (+{added} new recipes)")
+          EOF
+
+      - name: Commit and push newly added recipes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add recipes_db.json recipes_db.js scripts/scrape_checked_urls.json
+          if git diff --cached --quiet; then
+            echo "No new recipes found this week."
+            exit 0
+          fi
+          ADDED="${{ steps.verify.outputs.added }}"
+          TOTAL="${{ steps.verify.outputs.total }}"
+          git commit -m "chore(recipes): +${ADDED} food blog recipes (total ${TOTAL})"
+          git push
