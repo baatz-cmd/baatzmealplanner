@@ -290,6 +290,7 @@
       <!-- Navigation Tabs -->
       <nav class="no-print flex items-center gap-1 p-1 rounded-lg surface-subtle text-xs font-medium overflow-x-auto whitespace-nowrap max-w-full" aria-label="Dashboard sections">
         <button id="tab-plan" onclick="setView('plan')" class="px-3 py-1.5 rounded-md cursor-pointer tab-active">Weekly Plan</button>
+        <button id="tab-shopping" onclick="setView('shopping')" class="px-3 py-1.5 rounded-md cursor-pointer tab-inactive" title="Shopping List &amp; 3-Store Optimizer">&#128722; Shopping &amp; Stores <span id="shopping-count-badge" class="ml-0.5 opacity-75 tabular-nums"></span></button>
         <button id="tab-mainstays" onclick="setView('mainstays')" class="px-3 py-1.5 rounded-md cursor-pointer tab-inactive">&#9733; Mainstays <span id="mainstay-count-badge" class="ml-0.5 opacity-75"></span></button>
         <button id="tab-recipes" onclick="setView('recipes')" class="px-3 py-1.5 rounded-md cursor-pointer tab-inactive" title="Your permanent family recipe bench (separate from Discover and week-only meals)">My Bench <span id="recipe-count-badge" class="ml-0.5 opacity-75"></span></button>
         <button id="tab-discover" onclick="setView('discover')" class="px-3 py-1.5 rounded-md cursor-pointer tab-inactive">&#127760; Discover <span id="discover-count-badge" class="ml-0.5 opacity-75"></span></button>
@@ -321,11 +322,8 @@
   <!-- Main Workspace -->
   <main class="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-5 pb-16 lg:pb-8">
 
-    <!-- VIEW 1: WEEKLY PLAN -->
-    <section id="view-plan" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-
-      <!-- LEFT COLUMN (8 cols) -->
-      <div class="lg:col-span-8 space-y-4 sm:space-y-5 min-w-0">
+    <!-- VIEW 1: WEEKLY PLAN (FULL-WIDTH KPI + MEAL SELECTION) -->
+    <section id="view-plan" class="space-y-4 sm:space-y-5">
 
         <!-- Week Controls + Live Cost & Nutrition Summary Card -->
         <div class="surface-card rounded-xl overflow-hidden">
@@ -461,66 +459,74 @@
           </div>
         </div>
 
-      </div>
+    </section>
 
-      <!-- RIGHT COLUMN (4 cols): LIVE STORE-SPLIT SHOPPING LIST -->
-      <aside id="shopping-list-panel" class="lg:col-span-4 lg:sticky lg:top-16 space-y-3 print-break scroll-mt-20">
-        <div class="surface-card rounded-xl overflow-hidden">
-          <div class="p-3.5 sm:p-4 border-b border-card flex items-start justify-between gap-2">
-            <div>
-              <h2 class="font-semibold text-base flex flex-wrap items-center gap-1.5">
-                <span>Shopping List</span>
-                <span id="list-progress-badge" class="text-xs font-normal px-2 py-0.5 rounded-full badge-pill tabular-nums"></span>
-                <span id="list-cost-badge" class="text-xs font-medium px-2 py-0.5 rounded-full badge-accent tabular-nums"></span>
-              </h2>
-              <p class="text-xs text-muted mt-0.5">Tap store badge to switch &middot; Tap &#128722; to search store</p>
-            </div>
-            <button onclick="clearCheckedItems()" class="no-print text-xs text-muted hover:underline cursor-pointer shrink-0">Reset</button>
+    <!-- VIEW 2: DEDICATED SHOPPING LIST & 3-STORE OPTIMIZER PAGE -->
+    <section id="view-shopping" class="hidden space-y-4">
+      <div id="shopping-list-panel" class="surface-card rounded-xl overflow-hidden">
+        <div class="p-4 border-b border-card flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-semibold text-base flex flex-wrap items-center gap-2">
+              <span>&#128722; Shopping List &amp; 3-Store Optimizer</span>
+              <span id="list-progress-badge" class="text-xs font-normal px-2 py-0.5 rounded-full badge-pill tabular-nums"></span>
+              <span id="list-cost-badge" class="text-xs font-medium px-2 py-0.5 rounded-full badge-accent tabular-nums"></span>
+            </h2>
+            <p class="text-xs text-muted mt-0.5">
+              <span id="shop-week-label" class="font-medium text-main"></span> &middot; Tap any store badge to switch stores &middot; Tap &#128722; to search store
+            </p>
           </div>
-
-          <div class="h-1.5 w-full surface-subtle border-0">
-            <div id="list-progress-bar" class="h-full transition-all duration-300" style="width:0%; background: var(--primary, #2c6e49);"></div>
+          <div class="no-print flex flex-wrap items-center gap-1.5 text-xs">
+            <button type="button" onclick="setView('plan')" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">&larr; Weekly Plan</button>
+            <button type="button" onclick="openImportOrderModal('Whole Foods')" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">&#128722; Import Order</button>
+            <button type="button" onclick="openShopExportModal()" class="btn-primary px-3 py-1.5 rounded-lg font-medium cursor-pointer" title="Fast-shop &amp; export for Giant, Amazon Fresh/Whole Foods, Costco Delivery, and more">Shop / Export &nearr;</button>
+            <button type="button" onclick="copyAlexGiantDocList()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Copy mobile store-walk list for Alex's Google Doc">Alex's Doc</button>
+            <button type="button" onclick="clearCheckedItems()" class="text-xs text-muted hover:underline cursor-pointer px-1.5">Reset Checks</button>
           </div>
+        </div>
 
-          <!-- 3-Store Weekly Sales Optimizer Strip -->
-          <div class="no-print px-3.5 py-2 border-b border-card surface-content flex flex-wrap items-center justify-between gap-1.5 text-xs">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <button type="button" onclick="optimizeShoppingStores()" class="btn-primary px-2.5 py-1 rounded-md font-medium cursor-pointer shrink-0" title="Auto-assign every item to the cheapest option across Giant #106, Amazon Fresh/WF &amp; Costco Delivery using active weekly sales">&#9889; Optimize 3 Stores</button>
-              <button type="button" onclick="openWeeklySalesModal()" class="btn-secondary px-2 py-1 rounded-md font-medium cursor-pointer shrink-0" title="View &amp; manage this week's live sales">&#128293; Deals</button>
-            </div>
-            <div id="optimizer-status-pill" class="text-[11px] text-muted truncate"></div>
+        <div class="h-1.5 w-full surface-subtle border-0">
+          <div id="list-progress-bar" class="h-full transition-all duration-300" style="width:0%; background: var(--primary, #2c6e49);"></div>
+        </div>
+
+        <!-- 3-Store Weekly Sales Optimizer Strip -->
+        <div class="no-print px-4 py-2.5 border-b border-card surface-content flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <button type="button" onclick="optimizeShoppingStores()" class="btn-primary px-3 py-1.5 rounded-md font-medium cursor-pointer shrink-0" title="Auto-assign every item to the cheapest option across Giant #106, Amazon Fresh/WF &amp; Costco Delivery using active weekly sales">&#9889; Optimize 3 Stores</button>
+            <button type="button" onclick="openWeeklySalesModal()" class="btn-secondary px-2.5 py-1.5 rounded-md font-medium cursor-pointer shrink-0" title="View &amp; manage this week's live sales">&#128293; Weekly Deals</button>
+            <button type="button" onclick="openBuildFromItemsModal('shopping')" class="btn-secondary px-2.5 py-1.5 rounded-md font-medium cursor-pointer shrink-0" title="Build a new recipe directly from items in your shopping list">+ Recipe from List</button>
           </div>
+          <div id="optimizer-status-pill" class="text-xs text-muted"></div>
+        </div>
 
-          <!-- Trip Window Split (Alex's 1-2x/week runs) -->
-          <div id="trip-window-bar" class="no-print px-3.5 pt-2 pb-1.5 border-b border-card flex items-center gap-1.5 text-xs overflow-x-auto"></div>
+        <!-- Trip Window Split + Store Split Filters -->
+        <div class="no-print px-4 py-2.5 border-b border-card flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div id="trip-window-bar" class="flex items-center gap-1.5 overflow-x-auto"></div>
+          <div id="store-filter-bar" class="flex items-center gap-1.5 overflow-x-auto"></div>
+        </div>
 
-          <!-- Store Split Filter Pills (All / Giant / Fresh-WF / Costco) -->
-          <div id="store-filter-bar" class="no-print px-3.5 py-2 border-b border-card flex items-center gap-1.5 text-xs overflow-x-auto"></div>
+        <!-- Costco Threshold / Savings Hint -->
+        <div id="costco-hint-bar" class="hidden no-print px-4 py-2 border-b border-card text-xs flex flex-wrap items-center justify-between gap-2"></div>
 
-          <!-- Costco Threshold / Savings Hint -->
-          <div id="costco-hint-bar" class="hidden no-print px-3.5 py-1.5 border-b border-card text-[11px] flex items-center justify-between gap-2"></div>
-
-          <!-- On-Hand Filter + Sources + Search -->
-          <div class="no-print px-3.5 py-2.5 border-b border-card surface-content space-y-2 text-xs">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="flex items-center gap-1.5 cursor-pointer select-none" title="Hides items marked 'Have it' in Kitchen Inventory (Pantry, Fridge, Freezer, Bread Box)">
-                <input id="toggle-hide-onhand" type="checkbox" onchange="toggleHideOnHand()" class="rounded cursor-pointer" />
-                <span>Hide on-hand</span>
-                <span id="onhand-hidden-count" class="text-muted"></span>
-              </label>
-              <label class="flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="toggle-show-sources" type="checkbox" onchange="toggleShowSources()" class="rounded cursor-pointer" />
-                <span>Sources</span>
-              </label>
-              <button type="button" onclick="setView('inventory')" class="text-accent hover:underline cursor-pointer">Inventory &rarr;</button>
-            </div>
-            <input id="shopping-search" type="text" oninput="renderShoppingList()" placeholder="Filter grocery list..." class="input-field rounded-lg px-2.5 py-1 text-xs w-full" />
+        <!-- Controls + Quick Add Extra Item -->
+        <div class="no-print px-4 py-3 border-b border-card surface-content grid grid-cols-1 lg:grid-cols-12 gap-3 items-center text-xs">
+          <div class="lg:col-span-5 flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none" title="Hides items marked 'Have it' in Kitchen Inventory (Pantry, Fridge, Freezer, Bread Box)">
+              <input id="toggle-hide-onhand" type="checkbox" onchange="toggleHideOnHand()" class="rounded cursor-pointer" />
+              <span>Hide on-hand</span>
+              <span id="onhand-hidden-count" class="text-muted"></span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="toggle-show-sources" type="checkbox" onchange="toggleShowSources()" class="rounded cursor-pointer" />
+              <span>Show meal sources</span>
+            </label>
+            <button type="button" onclick="setView('inventory')" class="text-accent hover:underline cursor-pointer font-medium">Kitchen Inventory &rarr;</button>
           </div>
-
-          <!-- Quick Add Extra Item -->
-          <form id="extra-item-form" onsubmit="addExtraItem(event)" class="no-print p-3 border-b border-card flex gap-1.5">
+          <div class="lg:col-span-3">
+            <input id="shopping-search" type="text" oninput="renderShoppingList()" placeholder="Filter grocery list..." class="input-field rounded-lg px-2.5 py-1.5 text-xs w-full" />
+          </div>
+          <form id="extra-item-form" onsubmit="addExtraItem(event)" class="lg:col-span-4 flex gap-1.5">
             <input id="extra-item-name" type="text" placeholder="Add extra (coffee, seltzer)..." class="input-field rounded-lg px-2.5 py-1.5 text-xs flex-1 min-w-0" required />
-            <select id="extra-item-store" class="input-field rounded-lg px-1.5 py-1.5 text-xs w-24" title="Preferred store">
+            <select id="extra-item-store" class="input-field rounded-lg px-2 py-1.5 text-xs w-28" title="Preferred store">
               <option value="Giant">Giant</option>
               <option value="Amazon Fresh">Amz Fresh</option>
               <option value="Whole Foods">Whole Foods</option>
@@ -529,20 +535,13 @@
               <option value="Wegmans">Wegmans</option>
               <option value="Harris Teeter">Harris Teeter</option>
             </select>
-            <button type="submit" class="btn-primary px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer">Add</button>
+            <button type="submit" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer">Add</button>
           </form>
-
-          <!-- Shopping List Body -->
-          <div id="shopping-list-body" class="p-3.5 sm:p-4 space-y-4 max-h-[54vh] overflow-y-auto"></div>
-
-          <!-- Export & Fast-Shop Footer -->
-          <div class="no-print px-3.5 py-3 border-t border-card surface-content flex flex-wrap items-center justify-between gap-1.5 text-xs">
-            <button onclick="openShopExportModal()" class="btn-primary px-3 py-1.5 rounded-lg font-medium flex-1 cursor-pointer" title="Fast-shop &amp; export for Giant, Amazon Fresh/Whole Foods, Costco Delivery, and more">Shop / Export &nearr;</button>
-            <button onclick="copyAlexGiantDocList()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Copy mobile store-walk list for Alex's Google Doc">Alex's Doc</button>
-            <button onclick="openBuildFromItemsModal('shopping')" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Build a new recipe directly from items in your shopping list or kitchen">+ Recipe</button>
-          </div>
         </div>
-      </aside>
+
+        <!-- Spacious 2-Column Aisle Grid -->
+        <div id="shopping-list-body" class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"></div>
+      </div>
     </section>
 
     <!-- VIEW 2: FAMILY MAINSTAYS -->
@@ -876,12 +875,12 @@
   </main>
 
   <!-- Mobile Quick-Jump Floating Pill to Shopping List -->
-  <a id="mobile-shop-fab" href="#shopping-list-panel" class="no-print lg:hidden fixed bottom-4 left-4 z-30 btn-primary px-3.5 py-2 rounded-full text-xs font-medium shadow-lg no-underline flex items-center gap-1.5">
+  <button id="mobile-shop-fab" type="button" onclick="setView('shopping'); window.scrollTo({ top: 0, behavior: 'smooth' });" class="no-print lg:hidden fixed bottom-4 left-4 z-30 btn-primary px-3.5 py-2 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 cursor-pointer">
     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17"/>
     </svg>
     <span id="mobile-shop-fab-text">Shopping List</span>
-  </a>
+  </button>
 
   <!-- MODAL: CLICKABLE RECIPE BREAKDOWN -->
   <div id="modal-recipe-view" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('modal-recipe-view')">
@@ -6436,7 +6435,7 @@ Whole Milk, 1 gal"></textarea>
 
     function renderAll() {
       if (typeof closeMealCombo === 'function') closeMealCombo();
-      ['plan', 'mainstays', 'recipes', 'discover', 'inventory'].forEach(v => {
+      ['plan', 'shopping', 'mainstays', 'recipes', 'discover', 'inventory'].forEach(v => {
         const el = document.getElementById(`view-${v}`);
         const tab = document.getElementById(`tab-${v}`);
         if (!el || !tab) return;
@@ -7814,12 +7813,17 @@ Whole Milk, 1 gal"></textarea>
       document.getElementById('list-progress-bar').style.width = `${totalItems ? Math.round((checkedCount / totalItems) * 100) : 0}%`;
       document.getElementById('onhand-hidden-count').textContent = hiddenOnHandCount > 0 ? `(${hiddenOnHandCount})` : '';
 
+      const shopTabBadge = document.getElementById('shopping-count-badge');
+      if (shopTabBadge) shopTabBadge.textContent = `(${remainingTotal})`;
+      const shopWeekEl = document.getElementById('shop-week-label');
+      if (shopWeekEl) shopWeekEl.textContent = `Week of ${formatWeekRange(getCurrentWeekKey())}`;
+
       const fabTxt = document.getElementById('mobile-shop-fab-text');
       if (fabTxt) fabTxt.textContent = `Shopping List (${remainingTotal} left · ~${formatMoneyShort(displayEst)})`;
 
       const body = document.getElementById('shopping-list-body');
       if (totalItems === 0) {
-        body.innerHTML = `<div class="text-center py-8 text-muted text-xs">${hiddenOnHandCount > 0 ? 'All needed items for this trip/store are already on hand! Uncheck "Hide on-hand" or switch filter.' : 'No items in this trip/store view yet.'}</div>`;
+        body.innerHTML = `<div class="lg:col-span-2 text-center py-10 text-muted text-xs">${hiddenOnHandCount > 0 ? 'All needed items for this trip/store are already on hand! Uncheck "Hide on-hand" or switch filter.' : 'No items in this trip/store view yet.'}</div>`;
         return;
       }
 
@@ -7882,7 +7886,7 @@ Whole Milk, 1 gal"></textarea>
           </div>
         `;
       }
-      body.innerHTML = visibleCount ? html : `<div class="text-center py-6 text-muted text-xs">No grocery items match "${escapeHtml(searchQ)}".</div>`;
+      body.innerHTML = visibleCount ? html : `<div class="lg:col-span-2 text-center py-8 text-muted text-xs">No grocery items match "${escapeHtml(searchQ)}".</div>`;
     }
 
     function recipeCardHtml(r, onHandSet) {
