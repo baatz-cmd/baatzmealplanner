@@ -343,12 +343,14 @@
             </div>
 
             <div class="no-print flex flex-wrap items-center gap-1.5 text-xs">
+              <button type="button" onclick="openImportOrderModal('Whole Foods')" class="btn-primary px-2.5 py-1 rounded-md font-medium cursor-pointer" title="Paste or upload a Whole Foods / grocery order to update what's on hand and populate meals from it">&#128722; Import Order</button>
               <a href="#school-lunches-section" class="btn-secondary px-2.5 py-1 rounded-md no-underline">School Lunches &darr;</a>
               <div class="inline-flex items-center rounded-md border border-card overflow-hidden" role="group" aria-label="Auto-fill open meal slots">
-                <button type="button" onclick="autoFillAllMeals()" class="px-2.5 py-1 surface-subtle hover:opacity-80 font-medium cursor-pointer border-r border-card" title="Fill all open Breakfast, Lunch &amp; Dinner slots for the week">&#9889; Auto-Fill All</button>
-                <button type="button" onclick="autoFillMeals('Breakfast')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Breakfast slots (quick on weekdays, weekend favorites on Sat/Sun/holidays)">Breakfasts</button>
-                <button type="button" onclick="autoFillMeals('Lunch')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Lunch slots (1 serv on school days, 4 serv on weekends/holidays)">Lunches</button>
-                <button type="button" onclick="autoFillMeals('Dinner')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer" title="Fill open Dinner slots (Easy &le;45m on weekdays, longer meals on weekends/holidays)">Dinners</button>
+                <button type="button" onclick="autoFillFromOnHand()" class="px-2.5 py-1 surface-subtle hover:opacity-80 font-medium cursor-pointer border-r border-card text-accent" title="Fill open Breakfast, Lunch &amp; Dinner slots using recipes with the most ingredients already on hand">&#10003; Fill from On-Hand</button>
+                <button type="button" onclick="autoFillAllMeals()" class="px-2 py-1 surface-card hover:opacity-80 font-medium cursor-pointer border-r border-card" title="Fill all open Breakfast, Lunch &amp; Dinner slots from Mainstays">&#9889; All</button>
+                <button type="button" onclick="autoFillMeals('Breakfast')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Breakfast slots (quick on weekdays, weekend favorites on Sat/Sun/holidays)">B</button>
+                <button type="button" onclick="autoFillMeals('Lunch')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Lunch slots (1 serv on school days, 4 serv on weekends/holidays)">L</button>
+                <button type="button" onclick="autoFillMeals('Dinner')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer" title="Fill open Dinner slots (Easy &le;45m on weekdays, longer meals on weekends/holidays)">D</button>
               </div>
               <button onclick="clearWeekPlan()" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer text-error">Clear Week</button>
             </div>
@@ -753,7 +755,8 @@
             <div id="inv-zone-pills" class="flex flex-wrap gap-1.5 text-xs"></div>
             <div class="flex flex-wrap items-center gap-2 text-xs">
               <input id="inv-search" type="text" oninput="renderInventory()" placeholder="Search kitchen inventory..." class="input-field rounded-lg px-2.5 py-1 text-xs w-44" />
-              <button type="button" onclick="openBuildFromItemsModal('inventory')" class="btn-primary px-2.5 py-1 rounded-md cursor-pointer font-medium">+ Build Recipe from On-Hand</button>
+              <button type="button" onclick="openImportOrderModal('Whole Foods')" class="btn-primary px-2.5 py-1 rounded-md cursor-pointer font-medium">&#128722; Import Order / Receipt</button>
+              <button type="button" onclick="openBuildFromItemsModal('inventory')" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer font-medium">+ Build Recipe from On-Hand</button>
               <button type="button" onclick="resetPerishablesToNeed()" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer" title="Mark Fridge &amp; Bread Box perishables as 'Need to Buy' for a fresh week's grocery run">New Week: Clear Perishables</button>
             </div>
           </div>
@@ -1196,6 +1199,67 @@
         <div class="flex items-center gap-2">
           <button type="button" onclick="clearBuilderSelection()" class="btn-secondary px-2.5 py-1.5 rounded-lg cursor-pointer">Clear</button>
           <button type="button" onclick="launchEditorFromBuilder()" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer">Open in Recipe Editor &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT WHOLE FOODS / GROCERY ORDER TO ON-HAND KITCHEN -->
+  <div id="modal-import-order" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('modal-import-order')">
+    <div class="surface-card rounded-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-card flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-semibold text-base">&#128722; Import Grocery Order (Whole Foods, Amazon Fresh, Giant, Costco)</h3>
+          <p class="text-xs text-muted mt-0.5">Paste your order confirmation or upload a list (.txt / .csv / .html) &mdash; marks everything On Hand so you can populate meals from what you bought and flag any new items needed</p>
+        </div>
+        <button onclick="closeModal('modal-import-order')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
+      </div>
+
+      <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="font-medium text-muted">Store:</label>
+            <select id="io-store" class="input-field rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer">
+              <option value="Whole Foods">Whole Foods Market</option>
+              <option value="Amazon Fresh">Amazon Fresh</option>
+              <option value="Giant">Giant #106</option>
+              <option value="Costco">Costco Delivery</option>
+              <option value="Trader Joe's">Trader Joe's</option>
+              <option value="Wegmans">Wegmans</option>
+            </select>
+            <label class="btn-secondary px-2.5 py-1 rounded-lg font-medium cursor-pointer inline-flex items-center gap-1" title="Upload a .txt, .csv, .tsv, .html, or .json shopping list or order receipt">
+              <span>&#128196; Upload File</span>
+              <input id="io-file-input" type="file" accept=".txt,.csv,.tsv,.html,.htm,.json,.md" onchange="handleOrderFileUpload(event)" class="hidden" />
+            </label>
+          </div>
+          <label class="flex items-center gap-1.5 cursor-pointer select-none text-muted" title="Clears old Fridge &amp; Bread Box perishables first while keeping Pantry &amp; Freezer staples on hand">
+            <input id="io-replace-perishables" type="checkbox" onchange="renderImportOrderPreview()" class="rounded cursor-pointer" />
+            <span>Reset old Fridge perishables first</span>
+          </label>
+        </div>
+
+        <div class="space-y-1">
+          <label for="io-text" class="block font-medium text-main">Paste items from your Whole Foods / Amazon order (one per line, comma-separated, or raw receipt copy-paste):</label>
+          <textarea id="io-text" rows="5" oninput="parseAndPreviewOrderInput()" class="input-field rounded-lg px-3 py-2 w-full font-mono text-xs" placeholder="Example:
+365 by Whole Foods Market Organic Boneless Skinless Chicken Breasts, 2 lb - $13.98
+Organic Baby Spinach, 5 oz
+Organic Russet Potatoes, 5 lb bag
+Vital Farms Pasture-Raised Large Eggs, 12 ct
+Shredded Sharp Cheddar Cheese, 8 oz
+Broccoli Crowns, 2 lb
+Whole Milk, 1 gal"></textarea>
+        </div>
+
+        <!-- Live Match & Parsed Items Preview -->
+        <div id="io-preview-wrap" class="space-y-2.5"></div>
+      </div>
+
+      <div class="p-3.5 border-t border-card surface-content flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="io-footer-status" class="text-muted">Paste or upload your grocery list above to preview matches</div>
+        <div class="flex flex-wrap items-center gap-2 ml-auto">
+          <button type="button" onclick="closeModal('modal-import-order')" class="btn-secondary px-3 py-1.5 rounded-lg cursor-pointer">Cancel</button>
+          <button id="io-save-btn" type="button" onclick="applyImportedOrder(false)" class="btn-secondary px-3 py-1.5 rounded-lg font-medium cursor-pointer">Save to Kitchen On-Hand</button>
+          <button id="io-save-fill-btn" type="button" onclick="applyImportedOrder(true)" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer">&#10003; Save &amp; Fill Week from On-Hand</button>
         </div>
       </div>
     </div>
@@ -5697,10 +5761,68 @@
       const set = new Set();
       for (const item of state.inventory || []) {
         if (!item.onHand) continue;
-        set.add(item.name.trim().toLowerCase());
-        set.add(normalizeStapleKey(item.name));
+        const low = (item.name || '').trim().toLowerCase();
+        if (!low) continue;
+        set.add(low);
+        const norm = normalizeStapleKey(low);
+        if (norm) set.add(norm);
+        // Strip parenthetical qualifiers like "(80/20)", "(block)", "(5 oz cans)"
+        const base = low.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+        if (base) set.add(base);
       }
       return set;
+    }
+
+    const TRIVIAL_PANTRY_RE = /^(water|cold water|warm water|hot water|boiling water|ice|ice cubes|salt|kosher salt|sea salt|fine salt|table salt|black pepper|pepper|freshly ground black pepper|ground black pepper|salt and pepper|salt & pepper|salt and black pepper|kosher salt and black pepper|cooking spray|nonstick spray|nonstick cooking spray|oil for frying)$/;
+
+    function isTrivialPantryItem(itemName) {
+      const s = (itemName || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/,.*$/, '').replace(/\s+/g, ' ').trim();
+      if (!s) return true;
+      return TRIVIAL_PANTRY_RE.test(s);
+    }
+
+    function cleanIngredientCore(raw) {
+      return (raw || '')
+        .toLowerCase()
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/,.*$/, ' ')
+        .replace(/\b(fresh|freshly|organic|large|medium|small|extra[\s-]?virgin|unsalted|salted|boneless|skinless|lean|low[\s-]?sodium|whole|plain|shredded|grated|diced|chopped|minced|sliced|crushed|ground|raw|cooked|ripe|frozen|canned|dried|baby|thinly|finely|optional|to taste|divided|softened|melted|chilled|cold|warm|hot|room temperature|pasture[\s-]?raised|cage[\s-]?free|grass[\s-]?fed|wild[\s-]?caught|365|whole foods|market)\b/g, ' ')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function isIngredientOnHand(itemName, onHandSet) {
+      if (isTrivialPantryItem(itemName)) return true;
+      const oh = onHandSet || getOnHandSet();
+      const rawLow = (itemName || '').trim().toLowerCase();
+      const key = normalizeStapleKey(rawLow);
+      if (oh.has(rawLow) || (key && oh.has(key))) return true;
+      const core = cleanIngredientCore(rawLow);
+      if (!core) return true;
+      if (oh.has(core)) return true;
+      const coreSing = core.replace(/ies$/, 'y').replace(/es$/, '').replace(/s$/, '');
+      if (coreSing.length >= 3 && oh.has(coreSing)) return true;
+      for (const h of oh) {
+        if (!h || h.length < 3) continue;
+        const hCore = cleanIngredientCore(h);
+        if (!hCore || hCore.length < 3) continue;
+        if (hCore === core || hCore === coreSing) return true;
+        // Bidirectional whole-word containment for multi-word descriptions (e.g., "chicken breast" <-> "chicken breasts or thighs")
+        const hSing = hCore.replace(/ies$/, 'y').replace(/es$/, '').replace(/s$/, '');
+        if (hSing.length >= 4 && (core.includes(hSing) || hCore.includes(coreSing))) {
+          // Guard against false positives like "butter" matching "peanut butter" or "apple butter"
+          if ((hSing === 'butter' || coreSing === 'butter') && /(peanut|almond|apple|sunflower|cashew|cocoa|cookie)\s+butter/.test(core + ' ' + hCore)) continue;
+          if ((hSing === 'milk' || coreSing === 'milk') && /(coconut|almond|oat|soy|condensed|evaporated)\s+milk/.test(core + ' ' + hCore)) continue;
+          if ((hSing === 'oil' || coreSing === 'oil') && hCore !== core) continue;
+          if ((hSing === 'sauce' || coreSing === 'sauce') && hCore !== core) continue;
+          if ((hSing === 'cheese' || coreSing === 'cheese') && hCore !== core) continue;
+          if ((hSing === 'bread' || coreSing === 'bread') && /(crumb|crumbs)/.test(core + ' ' + hCore)) continue;
+          if ((hSing === 'pepper' || coreSing === 'pepper') && /(bell|jalapeno|chili|cayenne|red pepper flake)/.test(core + ' ' + hCore)) continue;
+          return true;
+        }
+      }
+      return false;
     }
 
     function getStoreInfo(storeId) {
@@ -5726,16 +5848,21 @@
 
     function getRecipeOnHandStats(rec, onHandSet) {
       const ings = (rec && rec.ingredients) || [];
-      if (!ings.length) return { have: 0, total: 0, pct: 0, missing: [] };
+      if (!ings.length) return { have: 0, total: 0, pct: 100, ready: true, missing: [], missingCount: 0 };
       const oh = onHandSet || getOnHandSet();
       let have = 0;
+      let countable = 0;
       const missing = [];
       for (const ing of ings) {
-        const key = normalizeStapleKey(ing.item);
-        if (oh.has(key) || oh.has((ing.item || '').toLowerCase())) have++;
+        if (isTrivialPantryItem(ing.item)) continue;
+        countable++;
+        if (isIngredientOnHand(ing.item, oh)) have++;
         else missing.push(ing.item);
       }
-      return { have, total: ings.length, pct: Math.round((have / ings.length) * 100), missing };
+      const total = countable || ings.length;
+      if (!countable) have = total;
+      const pct = total ? Math.round((have / total) * 100) : 100;
+      return { have, total, pct, ready: missing.length === 0 && total > 0, missing, missingCount: missing.length };
     }
 
     function getRecipeCostPerServing(rec) {
@@ -6769,16 +6896,21 @@
         const inWeek = usedIds.has(r.id) && !isSelected;
         const sk = getRecipeSkill(r);
 
+        const missingList = st.missing || [];
+        const missingPreview = missingList.slice(0, 3).map(s => s.replace(/\([^)]*\)/g, '').trim()).join(', ')
+          + (missingList.length > 3 ? ` +${missingList.length - 3} more` : '');
+        const missingTitle = missingList.length ? `New items needed: ${missingList.join(', ')}` : 'All ingredients already on hand!';
         const readyBadge = st.total > 0
           ? (st.ready
-              ? `<span class="badge-accent px-1.5 py-0 rounded-full text-[10px] font-medium shrink-0">&#10003; Ready</span>`
-              : (st.have > 0 ? `<span class="badge-pill px-1.5 py-0 rounded-full text-[10px] tabular-nums shrink-0">${st.have}/${st.total}</span>` : ''))
+              ? `<span class="badge-accent px-1.5 py-0 rounded-full text-[10px] font-medium shrink-0" title="All ${st.total} ingredients already on hand">&#10003; Have all</span>`
+              : `<span class="badge-warning px-1.5 py-0 rounded-full text-[10px] font-medium tabular-nums shrink-0" title="${escapeHtml(missingTitle)}">&#9888; +${missingList.length} new</span>`)
           : '';
 
         return `
           <button type="button"
                   data-combo-idx="${idx}"
                   onclick="selectMealComboOption(${idx})"
+                  title="${escapeHtml(missingTitle)}"
                   class="meal-combo-option w-full text-left px-2 py-1.5 rounded-lg cursor-pointer flex items-center gap-2 ${isSelected ? 'is-selected' : ''} ${isActive ? 'is-active' : ''}">
             ${r.image ? `<img src="${escapeHtml(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" class="w-9 h-9 rounded-md object-cover shrink-0 surface-subtle" />` : ''}
             <div class="flex-1 min-w-0 flex flex-col gap-0.5">
@@ -6805,6 +6937,7 @@
                 </span>
                 ${matchedIng ? `<span class="text-accent shrink-0 truncate max-w-[100px]">Has: ${escapeHtml(matchedIng)}</span>` : ''}
               </div>
+              ${missingList.length > 0 ? `<div class="text-[10px] text-warning truncate">&#9888; Need: ${escapeHtml(missingPreview)}</div>` : ''}
             </div>
           </button>
         `;
@@ -6920,10 +7053,11 @@
         ).filter(passesSkillAndTime);
 
         const browseSort = (a, b) => {
-          const sa = statsMap.get(a.id) || { ready: false, pct: 0 };
-          const sb = statsMap.get(b.id) || { ready: false, pct: 0 };
+          const sa = statsMap.get(a.id) || { ready: false, missingCount: 99, pct: 0 };
+          const sb = statsMap.get(b.id) || { ready: false, missingCount: 99, pct: 0 };
           return ((b.mainstay ? 1 : 0) - (a.mainstay ? 1 : 0)) ||
                  ((sb.ready ? 1 : 0) - (sa.ready ? 1 : 0)) ||
+                 (sa.missingCount - sb.missingCount) ||
                  a.name.localeCompare(b.name);
         };
 
@@ -6959,20 +7093,21 @@
           const list = mealPool
             .filter(r => {
               const st = statsMap.get(r.id);
-              return st && (st.ready || st.total === 0 || st.pct >= 0.67);
+              return st && (st.ready || st.total === 0 || st.pct >= 50 || st.missingCount <= 2);
             })
             .sort((a, b) => {
-              const sa = statsMap.get(a.id) || { pct: 0 };
-              const sb = statsMap.get(b.id) || { pct: 0 };
-              return (sb.pct - sa.pct) ||
+              const sa = statsMap.get(a.id) || { missingCount: 99, pct: 0 };
+              const sb = statsMap.get(b.id) || { missingCount: 99, pct: 0 };
+              return (sa.missingCount - sb.missingCount) ||
+                     (sb.pct - sa.pct) ||
                      ((b.mealType === slot ? 1 : 0) - (a.mealType === slot ? 1 : 0)) ||
                      ((b.mainstay ? 1 : 0) - (a.mainstay ? 1 : 0)) ||
                      a.name.localeCompare(b.name);
             });
-          listHtml += `<div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#10003; Ready / Mostly On Hand (${list.length})</div>`;
+          listHtml += `<div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#10003; Ready / Fewest New Items Needed (${list.length})</div>`;
           listHtml += list.length
             ? list.map(r => renderRecipeRow(r)).join('')
-            : `<div class="px-2.5 py-3 text-muted text-center">No recipes mostly on hand match this filter.</div>`;
+            : `<div class="px-2.5 py-3 text-muted text-center">No Bench recipes match mostly on hand yet &mdash; click <strong>&#128722; Import Order</strong> to load what you bought!</div>`;
         } else if (mode === 'blogs') {
           const slotBlogs = BLOG_RECIPES.filter(r => r.mealType === slot && passesSkillAndTime(r));
           const fallbackBlogs = slotBlogs.length ? slotBlogs : BLOG_RECIPES.filter(passesSkillAndTime);
@@ -7073,6 +7208,7 @@
       if (!week.meals[day][slot]) week.meals[day][slot] = { recipeId: '', customText: '', servings: 4, cook: 'Together' };
       const entry = week.meals[day][slot];
 
+      let pickToast = '';
       if (opt.type === 'recipe') {
         entry.recipeId = opt.recipeId;
         entry.customText = '';
@@ -7080,11 +7216,23 @@
           const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day) && !week.holidays?.[day];
           entry.servings = isWkdyLunch ? 1 : 4;
         }
+        const pickedRec = getRecipeById(opt.recipeId);
+        if (pickedRec && (pickedRec.ingredients || []).length) {
+          const st = getRecipeOnHandStats(pickedRec, getOnHandSet());
+          if (st.missing.length === 0) {
+            pickToast = `✓ ${pickedRec.name}: all ingredients on hand!`;
+          } else {
+            const preview = st.missing.slice(0, 3).map(s => s.replace(/\([^)]*\)/g, '').trim()).join(', ')
+              + (st.missing.length > 3 ? ` +${st.missing.length - 3} more` : '');
+            pickToast = `⚠ ${pickedRec.name} needs ${st.missing.length} new item${st.missing.length === 1 ? '' : 's'}: ${preview}`;
+          }
+        }
       } else if (opt.type === 'custom') {
         entry.recipeId = '__CUSTOM__';
         entry.customText = opt.text;
       }
       renderAll();
+      if (pickToast) showToast(pickToast);
     }
 
     function suggestRandomMealForSlot(day, slot) {
@@ -7281,11 +7429,21 @@
         const mealTotal = unitCost * entry.servings;
         const n = getRecipeNutrition(rec);
         const onBench = isOnPermanentBench(rec.id);
+        const st = getRecipeOnHandStats(rec, getOnHandSet());
+        const missingList = st.missing || [];
+        const needBadge = st.total > 0
+          ? (missingList.length === 0
+              ? `<span class="badge-accent px-1 py-0 rounded text-[10px] font-medium" title="All ingredients on hand!">&#10003; Ready</span>`
+              : `<span class="badge-warning px-1 py-0 rounded text-[10px] font-medium tabular-nums" title="Needs ${missingList.length} new item${missingList.length === 1 ? '' : 's'}: ${escapeHtml(missingList.join(', '))}">&#9888; +${missingList.length}</span>`)
+          : '';
+        const chipTitle = missingList.length
+          ? `Needs ${missingList.length} new item${missingList.length === 1 ? '' : 's'}: ${missingList.join(', ')} — click for details`
+          : (onBench ? 'All ingredients on hand! Click to inspect' : 'Just for This Week — all ingredients on hand! Click to inspect');
         detailChipHtml = `
           <button type="button"
                   onclick="openRecipeView('${rec.id}', { servings: ${entry.servings}, day: '${day}', slot: '${slot}' })"
                   class="meal-detail-chip w-full rounded-md px-2 py-1 text-left flex items-center justify-between gap-1.5 cursor-pointer text-xs tabular-nums"
-                  title="${onBench ? 'On your Permanent Bench — click to inspect' : 'Just for This Week (not on Permanent Bench yet) — click to inspect or add to Bench'}">
+                  title="${escapeHtml(chipTitle)}">
             <span class="flex items-center gap-1.5 min-w-0 truncate text-muted">
               ${rec.image ? `<img src="${escapeHtml(rec.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" class="w-5 h-5 rounded object-cover shrink-0" />` : ''}
               <span class="truncate">
@@ -7294,8 +7452,9 @@
               </span>
             </span>
             <span class="flex items-center gap-1 shrink-0">
-              ${!onBench ? `<span class="badge-warning px-1 py-0 rounded text-[10px] font-medium" title="Just for this week — not on Permanent Bench">Wk</span>` : ''}
-              <span class="text-accent font-medium">Details &rsaquo;</span>
+              ${needBadge}
+              ${!onBench ? `<span class="badge-pill px-1 py-0 rounded text-[10px] font-medium" title="Just for this week — not on Permanent Bench">Wk</span>` : ''}
+              <span class="text-accent font-medium">&rsaquo;</span>
             </span>
           </button>
         `;
@@ -8634,6 +8793,91 @@
       showToast(`Auto-filled ${parts.join(', ')}!`);
     }
 
+    function autoFillFromOnHand(silent = false) {
+      const week = getCurrentWeekData();
+      const onHandSet = getOnHandSet();
+      const isRelaxedDay = d => d === 'Sat' || d === 'Sun' || !!week.holidays?.[d];
+      const isWeekendTag = r => (r.tags || []).some(t => /weekend/i.test(t));
+      const isQuickEasy = r => getRecipeSkill(r) === 'Easy' && (Number(r.time) || 30) <= 45;
+      const isQuickBreakfast = r => (Number(r.time) || 15) <= 15 && !isWeekendTag(r);
+
+      let filledB = 0, filledL = 0, filledD = 0;
+      const missingUnion = new Set();
+
+      for (const slot of MEAL_SLOTS) {
+        const allForSlot = state.recipes.filter(r => r.mealType === slot);
+        if (!allForSlot.length) continue;
+        const statsMap = new Map(allForSlot.map(r => [r.id, getRecipeOnHandStats(r, onHandSet)]));
+        const usedIds = new Set(
+          DAYS.map(d => week.meals[d]?.[slot]?.recipeId).filter(id => id && id !== '__CUSTOM__')
+        );
+
+        let prevId = '';
+        for (const d of DAYS) {
+          const entry = week.meals[d]?.[slot];
+          if (!entry) continue;
+          const alreadyFilled = Boolean(
+            (entry.recipeId && entry.recipeId !== '__CUSTOM__') ||
+            (entry.recipeId === '__CUSTOM__' && (entry.customText || '').trim())
+          );
+          if (alreadyFilled) {
+            prevId = entry.recipeId;
+            continue;
+          }
+          const relaxed = isRelaxedDay(d);
+          const ranked = [...allForSlot].sort((a, b) => {
+            const sa = statsMap.get(a.id) || { missingCount: 99, pct: 0 };
+            const sb = statsMap.get(b.id) || { missingCount: 99, pct: 0 };
+            // Primary: fewest new items needed, then highest % on hand
+            if (sa.missingCount !== sb.missingCount) return sa.missingCount - sb.missingCount;
+            if (sb.pct !== sa.pct) return sb.pct - sa.pct;
+            // Secondary: weekday vs weekend/holiday fit
+            const fitA = slot === 'Dinner' ? (relaxed ? 1 : (isQuickEasy(a) ? 1 : 0))
+              : slot === 'Breakfast' ? (relaxed ? (isWeekendTag(a) ? 1 : 0) : (isQuickBreakfast(a) ? 1 : 0))
+              : (relaxed ? (a.id !== 'ln-alex-salad' ? 1 : 0) : 1);
+            const fitB = slot === 'Dinner' ? (relaxed ? 1 : (isQuickEasy(b) ? 1 : 0))
+              : slot === 'Breakfast' ? (relaxed ? (isWeekendTag(b) ? 1 : 0) : (isQuickBreakfast(b) ? 1 : 0))
+              : (relaxed ? (b.id !== 'ln-alex-salad' ? 1 : 0) : 1);
+            if (fitB !== fitA) return fitB - fitA;
+            return ((b.mainstay ? 1 : 0) - (a.mainstay ? 1 : 0)) || a.name.localeCompare(b.name);
+          });
+
+          let rec = ranked.find(r => !usedIds.has(r.id) && r.id !== prevId);
+          if (!rec) rec = ranked.find(r => r.id !== prevId) || ranked[0];
+          if (!rec) continue;
+
+          entry.recipeId = rec.id;
+          entry.customText = '';
+          if (!entry.servings || entry.servings === 0) {
+            entry.servings = (slot === 'Lunch' && !relaxed) ? 1 : 4;
+          }
+          usedIds.add(rec.id);
+          prevId = rec.id;
+          const st = statsMap.get(rec.id);
+          if (st?.missing) st.missing.forEach(m => missingUnion.add(normalizeStapleKey(m) || m.toLowerCase()));
+          if (slot === 'Breakfast') filledB++;
+          else if (slot === 'Lunch') filledL++;
+          else filledD++;
+        }
+      }
+
+      const total = filledB + filledL + filledD;
+      renderAll();
+      if (!silent) {
+        if (!total) {
+          showToast('All open Breakfast, Lunch & Dinner slots are already filled — clear any slots to re-fill from On-Hand!');
+        } else {
+          const parts = [];
+          if (filledB) parts.push(`${filledB}B`);
+          if (filledL) parts.push(`${filledL}L`);
+          if (filledD) parts.push(`${filledD}D`);
+          const extraNote = missingUnion.size ? ` (⚠ ${missingUnion.size} extra item${missingUnion.size === 1 ? '' : 's'} flagged)` : ' (✓ 0 extra items needed!)';
+          showToast(`Filled ${parts.join(' / ')} from On-Hand${extraNote}`);
+        }
+      }
+      return { filledB, filledL, filledD, total, missingCount: missingUnion.size };
+    }
+
     function autoFillDinners() {
       return autoFillMeals('Dinner');
     }
@@ -9115,8 +9359,7 @@
                 const u = normalizeUnit(i.unit);
                 const uLabel = pluralizeUnit(scaledQty, u);
                 const qtyStr = scaledQty > 0 ? (uLabel ? `${formatQty(scaledQty)} ${uLabel}` : formatQty(scaledQty)) : '';
-                const normKey = normalizeStapleKey(i.item);
-                const isOnHand = onHandSet.has(normKey) || onHandSet.has((i.item || '').toLowerCase());
+                const isOnHand = isIngredientOnHand(i.item, onHandSet);
                 const ev = evaluateIngredientRow(scaledQty, i.unit, i.item);
                 const done = !!activeModalContext.checkedIngs[idx];
                 return `
@@ -9130,7 +9373,7 @@
                     </label>
                     <div class="flex items-center gap-1.5 shrink-0 tabular-nums">
                       ${ev && ev.cost > 0 ? `<span class="text-xs text-muted">~${formatMoney(ev.cost)}</span>` : ''}
-                      ${isOnHand ? `<span class="badge-accent text-xs px-1.5 py-0 rounded">have it</span>` : ''}
+                      ${isOnHand ? `<span class="badge-accent text-xs px-1.5 py-0 rounded">&#10003; have it</span>` : `<span class="badge-warning text-xs px-1.5 py-0 rounded">+ need</span>`}
                     </div>
                   </li>
                 `;
@@ -10142,6 +10385,340 @@
       r.readAsText(f); e.target.value = '';
     }
 
+    // =========================================================================
+    // IMPORT WHOLE FOODS / GROCERY ORDER TO ON-HAND KITCHEN
+    // =========================================================================
+    let importOrderState = { items: [] };
+
+    function openImportOrderModal(defaultStore = 'Whole Foods') {
+      const storeSel = document.getElementById('io-store');
+      if (storeSel && defaultStore) storeSel.value = defaultStore;
+      const txt = document.getElementById('io-text');
+      if (txt && !txt.value.trim()) {
+        importOrderState.items = [];
+      }
+      renderImportOrderPreview();
+      document.getElementById('modal-import-order').classList.remove('hidden');
+      setTimeout(() => txt?.focus(), 40);
+    }
+
+    function handleOrderFileUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        let content = String(reader.result || '');
+        const lowerName = (file.name || '').toLowerCase();
+        if (lowerName.endsWith('.json')) {
+          try {
+            const parsed = JSON.parse(content);
+            const arr = Array.isArray(parsed) ? parsed : (parsed.items || parsed.order || parsed.shoppingList || []);
+            content = arr.map(x => typeof x === 'string' ? x : (x.name || x.item || x.label || x.title || '')).filter(Boolean).join('\n');
+          } catch (err) {}
+        } else if (lowerName.endsWith('.html') || lowerName.endsWith('.htm')) {
+          const doc = new DOMParser().parseFromString(content, 'text/html');
+          doc.querySelectorAll('script, style, noscript').forEach(n => n.remove());
+          content = (doc.body?.innerText || doc.body?.textContent || '');
+        }
+        const ta = document.getElementById('io-text');
+        if (ta) ta.value = content.trim();
+        parseAndPreviewOrderInput();
+        showToast(`Loaded "${file.name}" — review matched items below`);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function guessInventoryZone(itemName) {
+      const s = (itemName || '').toLowerCase();
+      if (/\b(frozen|ice cream|waffle|edamame|tater tot|sorbet)\b/.test(s)) return 'Freezer';
+      if (/\b(bread|bagel|bun|buns|roll|rolls|tortilla|pita|naan|baguette|challah|croissant|english muffin|brioche)\b/.test(s) && !/crumb/.test(s)) return 'Bread Box';
+      const aisle = guessAisle(itemName);
+      if (['Produce', 'Meat & Protein', 'Dairy & Eggs'].includes(aisle)) return 'Fridge';
+      return 'Pantry';
+    }
+
+    function matchOrderItemToCanonical(cleanName) {
+      const low = cleanName.toLowerCase().trim();
+      const norm = normalizeStapleKey(low);
+      const core = cleanIngredientCore(low);
+
+      // 1) Check existing Kitchen Inventory first
+      for (const inv of state.inventory || []) {
+        const invLow = (inv.name || '').toLowerCase().trim();
+        const invNorm = normalizeStapleKey(invLow);
+        const invCore = cleanIngredientCore(invLow);
+        if (invLow === low || (norm && invNorm === norm) || (core && invCore === core)) {
+          return { canonicalName: inv.name, zone: inv.zone, matchedKind: 'inventory', existingInvId: inv.id };
+        }
+      }
+      // 2) Check 20854 Ingredient Catalog
+      const cat = lookupCatalogItem(cleanName);
+      if (cat && (cat.name || cat.item)) {
+        const catName = cat.name || cat.item;
+        const invMatch = (state.inventory || []).find(x => normalizeStapleKey(x.name) === normalizeStapleKey(catName));
+        return {
+          canonicalName: catName,
+          zone: invMatch ? invMatch.zone : guessInventoryZone(catName),
+          matchedKind: invMatch ? 'inventory' : 'catalog',
+          existingInvId: invMatch ? invMatch.id : null
+        };
+      }
+      // 3) Fuzzy core match against Kitchen Inventory & Catalog
+      if (core && core.length >= 4) {
+        const coreSing = core.replace(/ies$/, 'y').replace(/es$/, '').replace(/s$/, '');
+        for (const inv of state.inventory || []) {
+          const ic = cleanIngredientCore(inv.name);
+          const iSing = ic.replace(/ies$/, 'y').replace(/es$/, '').replace(/s$/, '');
+          if (iSing.length >= 4 && (ic === core || iSing === coreSing || (core.includes(iSing) && !/(peanut|almond|apple)\s+butter/.test(core)))) {
+            return { canonicalName: inv.name, zone: inv.zone, matchedKind: 'inventory', existingInvId: inv.id };
+          }
+        }
+        for (const c of state.ingredientCatalog || []) {
+          const cName = c.name || c.item || '';
+          const cc = cleanIngredientCore(cName);
+          const cSing = cc.replace(/ies$/, 'y').replace(/es$/, '').replace(/s$/, '');
+          if (cSing.length >= 4 && (cc === core || cSing === coreSing || core.includes(cSing) || cc.includes(coreSing))) {
+            if ((cSing === 'butter' || coreSing === 'butter') && /(peanut|almond|apple)\s+butter/.test(core + ' ' + cc)) continue;
+            if ((cSing === 'milk' || coreSing === 'milk') && /(coconut|almond|oat|soy)\s+milk/.test(core + ' ' + cc)) continue;
+            return { canonicalName: cName, zone: guessInventoryZone(cName), matchedKind: 'catalog', existingInvId: null };
+          }
+        }
+      }
+      return { canonicalName: cleanName, zone: guessInventoryZone(cleanName), matchedKind: 'new', existingInvId: null };
+    }
+
+    function parseGroceryOrderText(rawText) {
+      if (!rawText || !rawText.trim()) return [];
+      const SKIP_LINE_RE = /^(?:order\s*#|order\s+placed|delivered\b|arriving\b|shipped\b|delivery\b|subtotal\b|estimated\s+tax\b|tax\b|tip\b|driver\s+tip\b|grand\s+total\b|order\s+total\b|total\b|savings\b|prime\s+savings\b|buy\s+it\s+again|view\s+item|view\s+order|track\s+package|sold\s+by\b|whole\s+foods\s+market$|amazon\s+fresh$|giant\s+food$|costco$|qty\s*:?\s*\d*$|quantity\s*:?\s*\d*$|item$|items$|price$|status$|replaced\s+with\b|out\s+of\s+stock|refunded\b|write\s+a\s+product\s+review|get\s+help|return\s+or\s+replace|\$?\d+\.\d{2}$|\d+\s*(?:items?|oz|lb|lbs|ct|pk|pack)$)/i;
+
+      let rawLines = rawText.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      // Support single-line comma-separated lists
+      if (rawLines.length === 1 && rawLines[0].includes(',') && rawLines[0].split(',').length >= 2) {
+        rawLines = rawLines[0].split(',').map(s => s.trim()).filter(Boolean);
+      }
+
+      const parsed = [];
+      const seenKeys = new Set();
+
+      for (let line of rawLines) {
+        // Handle CSV/TSV rows (take first non-numeric text column)
+        if (line.includes('\t')) {
+          const cols = line.split('\t').map(c => c.trim()).filter(Boolean);
+          line = cols.find(c => /[a-zA-Z]{3,}/.test(c) && !/^(item|name|product|store|aisle)$/i.test(c)) || '';
+        } else if (/^"[^"]+",/.test(line)) {
+          line = line.split(',')[0].replace(/^"|"$/g, '').trim();
+        }
+        if (!line || SKIP_LINE_RE.test(line)) continue;
+        if (/^https?:\/\//i.test(line)) continue;
+        if (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\s+\d{1,2}/i.test(line)) continue;
+
+        const original = line;
+        // Strip leading bullets, checkboxes, qty markers
+        let clean = line
+          .replace(/^[\[\(]\s*[xX✓✔ ]?\s*[\]\)]\s*/, '')
+          .replace(/^[-*•·✓✔☐☑]+\s*/, '')
+          .replace(/^(?:qty\.?\s*:?\s*\d+\s*[-x×]?\s*|\d+\s*[x×]\s+)/i, '')
+          .replace(/\s*[-–—|]\s*\$\d+(?:\.\d{1,2})?.*$/g, '')
+          .replace(/\s*\$\d+(?:\.\d{1,2})?(?:\s*\/\s*[a-z]+)?\s*/gi, ' ')
+          .replace(/\b(?:365\s+by\s+whole\s+foods\s+market|whole\s+foods\s+market|365\s+everyday\s+value|kirkland\s+signature|nature'?s\s+promise|vital\s+farms|bell\s*&\s*evans|applegate\s+naturals?|earthbound\s+farm|driscoll'?s|trader\s+joe'?s|simple\s+truth|organic\s+valley|kodiak\s+cakes|fage\s+total)\b/gi, ' ')
+          .replace(/,\s*\d+(?:\.\d+)?\s*(?:fl\.?\s*oz|oz|ounce|ounces|lb|lbs|pound|pounds|g|kg|ml|l|ct|count|pk|pack|gal|gallon|qt|quart|pt|pint|each|ea|bunch|bag|box|jar|can|bottle|dozen|doz)\b.*$/i, '')
+          .replace(/\b\d+(?:\.\d+)?\s*(?:fl\.?\s*oz|oz|lb|lbs|ct|count|pk|pack|gal|qt|pt)\b/gi, ' ')
+          .replace(/\(\s*\)/g, ' ')
+          .replace(/\s+,/g, ',')
+          .replace(/^[,;:\-–—\s]+|[,;:\-–—\s]+$/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (!clean || clean.length < 2 || !/[a-zA-Z]{2,}/.test(clean) || SKIP_LINE_RE.test(clean)) continue;
+        // Trim leading "Organic " for cleaner matching while keeping original note
+        const displayClean = clean.replace(/^(?:organic|fresh|local|natural)\s+/i, '').trim() || clean;
+        const match = matchOrderItemToCanonical(displayClean);
+        const dedupeKey = normalizeStapleKey(match.canonicalName) || match.canonicalName.toLowerCase();
+        if (seenKeys.has(dedupeKey)) continue;
+        seenKeys.add(dedupeKey);
+
+        parsed.push({
+          checked: true,
+          original,
+          name: match.canonicalName,
+          zone: match.zone,
+          matchedKind: match.matchedKind,
+          existingInvId: match.existingInvId
+        });
+      }
+      return parsed;
+    }
+
+    function parseAndPreviewOrderInput() {
+      const raw = document.getElementById('io-text')?.value || '';
+      importOrderState.items = parseGroceryOrderText(raw);
+      renderImportOrderPreview();
+    }
+
+    function toggleImportOrderItem(idx) {
+      if (!importOrderState.items[idx]) return;
+      importOrderState.items[idx].checked = !importOrderState.items[idx].checked;
+      renderImportOrderPreview();
+    }
+
+    function updateImportOrderItemName(idx, val) {
+      if (!importOrderState.items[idx]) return;
+      const trimmed = (val || '').trim();
+      if (!trimmed) return;
+      const m = matchOrderItemToCanonical(trimmed);
+      importOrderState.items[idx].name = trimmed;
+      importOrderState.items[idx].zone = m.zone;
+      importOrderState.items[idx].matchedKind = m.matchedKind;
+      importOrderState.items[idx].existingInvId = m.existingInvId;
+      renderImportOrderPreview();
+    }
+
+    function buildSimulatedOnHandSet() {
+      const replacePerish = !!document.getElementById('io-replace-perishables')?.checked;
+      const simSet = new Set();
+      for (const inv of state.inventory || []) {
+        if (!inv.onHand) continue;
+        if (replacePerish && (inv.zone === 'Fridge' || inv.zone === 'Bread Box')) continue;
+        const low = (inv.name || '').trim().toLowerCase();
+        if (!low) continue;
+        simSet.add(low);
+        const norm = normalizeStapleKey(low);
+        if (norm) simSet.add(norm);
+        const base = low.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+        if (base) simSet.add(base);
+      }
+      for (const it of importOrderState.items) {
+        if (!it.checked || !it.name) continue;
+        const low = it.name.trim().toLowerCase();
+        simSet.add(low);
+        const norm = normalizeStapleKey(low);
+        if (norm) simSet.add(norm);
+        const base = low.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+        if (base) simSet.add(base);
+      }
+      return simSet;
+    }
+
+    function renderImportOrderPreview() {
+      const wrap = document.getElementById('io-preview-wrap');
+      const footer = document.getElementById('io-footer-status');
+      const saveBtn = document.getElementById('io-save-btn');
+      const fillBtn = document.getElementById('io-save-fill-btn');
+      if (!wrap) return;
+
+      const items = importOrderState.items || [];
+      const selected = items.filter(x => x.checked);
+      if (saveBtn) saveBtn.disabled = selected.length === 0;
+      if (fillBtn) fillBtn.disabled = selected.length === 0;
+      if (saveBtn) saveBtn.classList.toggle('opacity-50', selected.length === 0);
+      if (fillBtn) fillBtn.classList.toggle('opacity-50', selected.length === 0);
+
+      if (!items.length) {
+        wrap.innerHTML = `<div class="surface-content rounded-lg p-3 text-muted">Tip: Copy &amp; paste your Whole Foods / Amazon order confirmation right into the box above (prices, weights, and &ldquo;365 by Whole Foods Market&rdquo; prefixes are stripped automatically!).</div>`;
+        if (footer) footer.textContent = 'Paste or upload your grocery list above to preview matches';
+        return;
+      }
+
+      // Compute simulated recipe matches with these items on hand
+      const simSet = buildSimulatedOnHandSet();
+      const mealRecs = state.recipes.filter(r => ['Breakfast', 'Lunch', 'Dinner'].includes(r.mealType));
+      const readyRecs = [];
+      const closeRecs = [];
+      for (const r of mealRecs) {
+        const st = getRecipeOnHandStats(r, simSet);
+        if (st.missingCount === 0) readyRecs.push(r);
+        else if (st.missingCount <= 2) closeRecs.push({ r, st });
+      }
+
+      const previewNames = readyRecs.slice(0, 5).map(r => escapeHtml(r.name)).join(' &middot; ');
+      const rowsHtml = items.map((it, idx) => {
+        const badge = it.matchedKind === 'inventory'
+          ? `<span class="badge-accent px-1.5 py-0 rounded text-[10px] shrink-0">&#10003; Kitchen match</span>`
+          : (it.matchedKind === 'catalog'
+              ? `<span class="badge-wf px-1.5 py-0 rounded text-[10px] shrink-0">&#10003; 20854 catalog</span>`
+              : `<span class="badge-pill px-1.5 py-0 rounded text-[10px] shrink-0">+ New (${escapeHtml(it.zone)})</span>`);
+        return `
+          <div class="surface-content rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 ${it.checked ? '' : 'opacity-45'}">
+            <label class="flex items-center gap-2 cursor-pointer shrink-0">
+              <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="toggleImportOrderItem(${idx})" class="rounded cursor-pointer" />
+            </label>
+            <input type="text" value="${escapeHtml(it.name)}" list="dl-ingredients" onchange="updateImportOrderItemName(${idx}, this.value)" class="input-field rounded px-2 py-0.5 text-xs flex-1 min-w-0 font-medium" title="Original line: ${escapeHtml(it.original)}" />
+            ${badge}
+          </div>
+        `;
+      }).join('');
+
+      wrap.innerHTML = `
+        <div class="badge-accent rounded-xl p-3 space-y-1">
+          <div class="font-semibold text-main">
+            &#10003; ${selected.length} item${selected.length === 1 ? '' : 's'} ready to mark On Hand &rarr;
+            <span class="text-accent">${readyRecs.length} Bench meals 100% ready</span>
+            &amp; <strong>${closeRecs.length}</strong> more needing just 1&ndash;2 items
+          </div>
+          ${previewNames ? `<div class="text-[11px] text-muted truncate">Ready to cook now: ${previewNames}${readyRecs.length > 5 ? ` +${readyRecs.length - 5} more` : ''}</div>` : ''}
+        </div>
+        <div class="space-y-1 max-h-56 overflow-y-auto pr-0.5">${rowsHtml}</div>
+      `;
+      if (footer) footer.textContent = `${selected.length} of ${items.length} parsed items selected`;
+    }
+
+    function applyImportedOrder(andAutoFill = false) {
+      const selected = (importOrderState.items || []).filter(x => x.checked && (x.name || '').trim());
+      if (!selected.length) return showToast('Paste or upload at least 1 grocery item first');
+
+      const store = document.getElementById('io-store')?.value || 'Whole Foods';
+      const replacePerish = !!document.getElementById('io-replace-perishables')?.checked;
+
+      if (replacePerish) {
+        (state.inventory || []).forEach(inv => {
+          if (inv.zone === 'Fridge' || inv.zone === 'Bread Box') inv.onHand = false;
+        });
+      }
+
+      let updatedCount = 0;
+      let addedCount = 0;
+      for (const it of selected) {
+        const cleanName = it.name.trim();
+        const key = normalizeStapleKey(cleanName);
+        let existing = it.existingInvId
+          ? (state.inventory || []).find(x => x.id === it.existingInvId)
+          : (state.inventory || []).find(x => normalizeStapleKey(x.name) === key || x.name.toLowerCase() === cleanName.toLowerCase());
+        if (existing) {
+          existing.onHand = true;
+          if (!existing.brand) existing.brand = `${store} order`;
+          updatedCount++;
+        } else {
+          state.inventory.unshift({
+            id: 'inv-ord-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name: cleanName,
+            zone: it.zone || guessInventoryZone(cleanName),
+            brand: `${store} order (${it.original.slice(0, 42)})`,
+            store,
+            onHand: true
+          });
+          addedCount++;
+        }
+      }
+
+      const ta = document.getElementById('io-text');
+      if (ta) ta.value = '';
+      importOrderState.items = [];
+      closeModal('modal-import-order');
+
+      if (andAutoFill) {
+        const res = autoFillFromOnHand(true);
+        setView('plan');
+        const fillMsg = res.total
+          ? ` & filled ${res.filledB}B / ${res.filledL}L / ${res.filledD}D from On-Hand${res.missingCount ? ` (⚠ ${res.missingCount} new item${res.missingCount === 1 ? '' : 's'} flagged)` : ' (✓ 0 new items needed!)'}`
+          : ' (all meal slots were already filled — clear any slot to auto-fill)';
+        showToast(`Loaded ${updatedCount + addedCount} ${store} items${fillMsg}`);
+      } else {
+        renderAll();
+        showToast(`Marked ${updatedCount + addedCount} ${store} items On Hand (${updatedCount} matched, ${addedCount} added)!`);
+      }
+    }
+
     // Helpers
     function closeModal(id) {
       if (id === 'modal-recipe-editor') {
@@ -10167,7 +10744,7 @@
       t.className = 'toast-enter btn-primary px-3.5 py-2 rounded-lg text-xs font-medium shadow-lg pointer-events-auto';
       t.textContent = message;
       c.appendChild(t);
-      setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.2s'; setTimeout(() => t.remove(), 220); }, 2500);
+      setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.2s'; setTimeout(() => t.remove(), 220); }, 3200);
     }
 
     window.addEventListener('resize', () => {
@@ -10181,7 +10758,7 @@
     window.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         if (mealCombo.open) closeMealCombo();
-        ['modal-recipe-view', 'modal-recipe-editor', 'modal-share', 'modal-shop-export', 'modal-build-from-items', 'modal-weekly-sales'].forEach(closeModal);
+        ['modal-recipe-view', 'modal-recipe-editor', 'modal-share', 'modal-shop-export', 'modal-build-from-items', 'modal-import-order', 'modal-weekly-sales'].forEach(closeModal);
       }
     });
 
