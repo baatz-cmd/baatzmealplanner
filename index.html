@@ -5,8 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Baatz Family Meal Planner &amp; Auto Shopping List (20854)</title>
   <meta name="description" content="Collaborative weekly Breakfast/Lunch/Dinner planner, Mon-Fri per-child school lunchbox planner for Zoe and Clara, 20854 Giant #106 & Whole Foods live cost/nutrition catalog, kitchen inventory, and store-split shopping list." />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('baatz_meal_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = saved || (prefersDark ? 'dark' : 'light');
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
+    :root {
+      color-scheme: light;
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --background: #141311;
+      --foreground: #f3f1eb;
+      --card: #1c1b18;
+      --card-border: #2f2d28;
+      --sidebar: #25231f;
+      --content: #181714;
+      --border: #2f2d28;
+      --muted-foreground: #a8a298;
+      --primary: #4caf78;
+      --primary-foreground: #0b1811;
+      --secondary: #282622;
+      --secondary-foreground: #eae7df;
+      --success: #4ade80;
+      --warning: #f59e0b;
+      --error: #f87171;
+      --chart-1: #4caf78;
+      --chart-2: #f59e0b;
+      --chart-3: #818cf8;
+      --chart-4: #38bdf8;
+      --chart-5: #38bdf8;
+    }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
@@ -15,6 +50,7 @@
       margin: 0;
       padding: 0;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 0.18s ease, color 0.18s ease;
     }
     .surface-card {
       background: var(--card, #ffffff);
@@ -69,6 +105,9 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
       border: 1px solid var(--card-border, var(--border, #e5e2d9));
     }
+    html[data-theme="dark"] .tab-active {
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
     .tab-inactive {
       color: var(--muted-foreground, #6b655c);
       border: 1px solid transparent;
@@ -93,58 +132,58 @@
       border: 1px solid var(--border, #e5e2d9);
     }
     .badge-accent {
-      background: color-mix(in srgb, var(--primary, #2c6e49) 12%, transparent);
+      background: color-mix(in srgb, var(--primary, #2c6e49) 14%, transparent);
       color: var(--primary, #2c6e49);
-      border: 1px solid color-mix(in srgb, var(--primary, #2c6e49) 28%, transparent);
+      border: 1px solid color-mix(in srgb, var(--primary, #2c6e49) 30%, transparent);
     }
     .badge-warning {
-      background: color-mix(in srgb, var(--warning, #b45309) 12%, transparent);
+      background: color-mix(in srgb, var(--warning, #b45309) 14%, transparent);
       color: var(--warning, #b45309);
-      border: 1px solid color-mix(in srgb, var(--warning, #b45309) 28%, transparent);
+      border: 1px solid color-mix(in srgb, var(--warning, #b45309) 30%, transparent);
     }
     .badge-giant {
-      background: color-mix(in srgb, var(--error, #b91c1c) 10%, transparent);
+      background: color-mix(in srgb, var(--error, #b91c1c) 12%, transparent);
       color: var(--error, #b91c1c);
-      border: 1px solid color-mix(in srgb, var(--error, #b91c1c) 24%, transparent);
+      border: 1px solid color-mix(in srgb, var(--error, #b91c1c) 26%, transparent);
     }
     .badge-wf {
-      background: color-mix(in srgb, var(--primary, #2c6e49) 13%, transparent);
+      background: color-mix(in srgb, var(--primary, #2c6e49) 14%, transparent);
       color: var(--primary, #2c6e49);
       border: 1px solid color-mix(in srgb, var(--primary, #2c6e49) 30%, transparent);
     }
     .badge-fresh {
-      background: color-mix(in srgb, var(--chart-4, #0284c7) 13%, transparent);
+      background: color-mix(in srgb, var(--chart-4, #0284c7) 14%, transparent);
       color: var(--chart-4, #0284c7);
       border: 1px solid color-mix(in srgb, var(--chart-4, #0284c7) 30%, transparent);
     }
     .badge-wegmans {
-      background: color-mix(in srgb, var(--warning, #b45309) 13%, transparent);
+      background: color-mix(in srgb, var(--warning, #b45309) 14%, transparent);
       color: var(--warning, #b45309);
       border: 1px solid color-mix(in srgb, var(--warning, #b45309) 30%, transparent);
     }
     .badge-ht {
-      background: color-mix(in srgb, var(--chart-3, #6366f1) 13%, transparent);
+      background: color-mix(in srgb, var(--chart-3, #6366f1) 14%, transparent);
       color: var(--chart-3, #6366f1);
       border: 1px solid color-mix(in srgb, var(--chart-3, #6366f1) 30%, transparent);
     }
     .badge-costco {
-      background: color-mix(in srgb, var(--chart-5, #0369a1) 14%, transparent);
+      background: color-mix(in srgb, var(--chart-5, #0369a1) 15%, transparent);
       color: var(--chart-5, #0369a1);
       border: 1px solid color-mix(in srgb, var(--chart-5, #0369a1) 32%, transparent);
     }
     .badge-tj {
-      background: color-mix(in srgb, var(--error, #c2410c) 12%, transparent);
+      background: color-mix(in srgb, var(--error, #c2410c) 13%, transparent);
       color: var(--error, #c2410c);
-      border: 1px solid color-mix(in srgb, var(--error, #c2410c) 26%, transparent);
+      border: 1px solid color-mix(in srgb, var(--error, #c2410c) 28%, transparent);
     }
     .badge-sale {
-      background: color-mix(in srgb, var(--warning, #d97706) 15%, transparent);
+      background: color-mix(in srgb, var(--warning, #d97706) 16%, transparent);
       color: var(--warning, #b45309);
       border: 1px solid color-mix(in srgb, var(--warning, #d97706) 34%, transparent);
     }
     .day-today {
       border-color: var(--primary, #2c6e49);
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary, #2c6e49) 22%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary, #2c6e49) 24%, transparent);
     }
 
     .meal-detail-chip {
@@ -169,6 +208,9 @@
       background: rgba(15, 15, 15, 0.56);
       backdrop-filter: blur(3px);
     }
+    html[data-theme="dark"] .modal-backdrop {
+      background: rgba(0, 0, 0, 0.72);
+    }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .toast-enter { animation: slideUp 0.2s ease-out; }
     @keyframes slideUp {
@@ -180,24 +222,37 @@
       border: 1px solid var(--card-border, var(--border, #dcd8cc));
       box-shadow: 0 14px 32px -6px rgba(28, 25, 23, 0.2), 0 4px 12px -2px rgba(28, 25, 23, 0.08);
     }
+    html[data-theme="dark"] .meal-combo-popover {
+      box-shadow: 0 18px 38px -6px rgba(0, 0, 0, 0.65), 0 4px 14px -2px rgba(0, 0, 0, 0.45);
+    }
     .meal-combo-option {
       transition: background-color 0.1s ease;
     }
     .meal-combo-option:hover,
     .meal-combo-option.is-active {
-      background: color-mix(in srgb, var(--primary, #2c6e49) 10%, transparent);
+      background: color-mix(in srgb, var(--primary, #2c6e49) 12%, transparent);
     }
     .meal-combo-option.is-selected {
-      background: color-mix(in srgb, var(--primary, #2c6e49) 15%, transparent);
+      background: color-mix(in srgb, var(--primary, #2c6e49) 18%, transparent);
     }
     .meal-combo-match {
-      background: color-mix(in srgb, var(--warning, #d97706) 24%, transparent);
+      background: color-mix(in srgb, var(--warning, #d97706) 26%, transparent);
       color: inherit;
       border-radius: 2px;
       padding: 0 1px;
     }
     @media print {
       .no-print { display: none !important; }
+      html, html[data-theme="dark"] {
+        color-scheme: light !important;
+        --background: #ffffff;
+        --foreground: #111111;
+        --card: #ffffff;
+        --content: #ffffff;
+        --sidebar: #f5f5f5;
+        --border: #d4d4d4;
+        --muted-foreground: #525252;
+      }
       body { background: #ffffff !important; color: #111111 !important; }
       .surface-card, .surface-subtle, .surface-content, .meal-detail-chip {
         background: #ffffff !important;
@@ -255,6 +310,10 @@
         </button>
         <button onclick="copyAlexGiantDocList()" class="btn-secondary px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer" title="Copy Alex's phone-ready store-walk list for Google Docs">Alex's Doc</button>
         <button onclick="window.print()" class="btn-secondary px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer hidden sm:inline-flex">Print</button>
+        <button id="btn-theme-toggle" type="button" onclick="toggleTheme()" class="btn-secondary px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer" title="Toggle Dark / Light Mode" aria-label="Toggle Dark Mode">
+          <span id="theme-toggle-icon" aria-hidden="true">&#127769;</span>
+          <span id="theme-toggle-label" class="hidden sm:inline">Dark</span>
+        </button>
       </div>
     </div>
   </header>
@@ -10126,6 +10185,38 @@
       }
     });
 
+    const THEME_STORAGE_KEY = 'baatz_meal_theme';
+    function getActiveTheme() {
+      return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    }
+    function updateThemeToggleUI() {
+      const isDark = getActiveTheme() === 'dark';
+      const btn = document.getElementById('btn-theme-toggle');
+      const icon = document.getElementById('theme-toggle-icon');
+      const label = document.getElementById('theme-toggle-label');
+      if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+      if (label) label.textContent = isDark ? 'Light' : 'Dark';
+      if (btn) {
+        btn.title = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+        btn.setAttribute('aria-label', isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode');
+        btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      }
+    }
+    function applyTheme(theme, persist = true) {
+      const next = theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      if (persist) {
+        try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (e) {}
+      }
+      updateThemeToggleUI();
+    }
+    function toggleTheme() {
+      const next = getActiveTheme() === 'dark' ? 'light' : 'dark';
+      applyTheme(next, true);
+      showToast(next === 'dark' ? 'Switched to Dark Mode' : 'Switched to Light Mode');
+    }
+
+    updateThemeToggleUI();
     renderAll();
   </script>
 </body>
