@@ -1,11 +1,17 @@
 # Baatz Family Meal Planner
 
-Collaborative weekly meal planner, Mon–Fri school box lunch planner (Zoe & Clara), `20854` Potomac (Giant #106, Amazon Fresh / Whole Foods, Costco Delivery) price & nutrition catalog, kitchen inventory, and searchable **5,000+ recipe Food Blog Library**.
+Collaborative weekly meal planner, Mon–Fri school box lunch planner (Zoe & Clara), `20854` Potomac **7-store** (`Giant #106`, `Amazon Fresh`, `Whole Foods`, `Costco Delivery`, `Trader Joe's`, `Wegmans`, `Harris Teeter`) price & nutrition catalog, kitchen inventory, Whole Foods order importer, Permanent Bench synced from Google Drive (69 recipes), and searchable **6,900+ recipe Food Blog Library** with offline cooking instructions.
+
+## Permanent Creation & Change Log (Strictly Append-Only)
+
+- **Google Doc:** [Baatz Meal Planner — Creation & Change Log](https://docs.google.com/document/d/1apBS9jKgAimOmCjQqr0TR1L2Ak41SMYMqCAHgNO1jVo/edit) (located in Google Drive `Meal Planner` folder)
+- **Rule:** **Strictly append-only.** Never edit, rewrite, or delete prior entries. On every future change to this project, append a new dated entry at the bottom of the document.
 
 ## Repository Structure
 
-- `index.html` — Main meal planner dashboard (weekly Breakfast/Lunch/Dinner comboboxes, Discover multi-facet search tab, Recipe Book, Mainstays, Kitchen Inventory, 20854 Catalog, and 3-Store Shopping List Optimizer).
-- `recipes_db.js` / `recipes_db.json` — **Strictly append-only** structured recipe database collected from 17 top food blogs (Schema.org `Recipe` JSON-LD metadata + direct links back to each original blog post for full instructions & photos).
+- `index.html` — Main meal planner dashboard (full-width Weekly Plan with KPI cards and searchable meal comboboxes, dedicated **Shopping & Stores** tab with 7-store optimizer & per-store toggles, **Discover** multi-facet search tab, **My Bench** Recipe Book, **Mainstays**, **Kitchen Inventory** with Whole Foods order import, **20854 Catalog**, and Dark/Light mode).
+- `recipes_db.js` / `recipes_db.json` — **Strictly append-only** structured recipe database collected from 17 top food blogs (Schema.org `Recipe` JSON-LD metadata, archived offline cooking instructions, dish photos, and direct links back to each original blog post).
+- `package.json` & `wrangler.jsonc` — Zero-dependency build (`npm run build` outputs `dist/index.html` and `dist/recipes_db.js`) for automatic Cloudflare Workers deployment (`baatzmealplanner1`).
 - `scripts/scrape_recipes.py` — Polite incremental Schema.org JSON-LD collector. Never deletes existing recipes; preserves recipe IDs and blogger indices; caches checked non-recipe URLs in `scripts/scrape_checked_urls.json`.
 - `.github/workflows/weekly-recipe-scrape.yml` — Automated **weekly scheduled GitHub Actions scrape** (runs every Sunday at 11:00 UTC / 6:00 AM EST, plus 1-click manual trigger via `workflow_dispatch`), appending new recipes and committing directly back to `main`.
 
