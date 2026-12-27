@@ -285,7 +285,12 @@
 
             <div class="no-print flex flex-wrap items-center gap-1.5 text-xs">
               <a href="#school-lunches-section" class="btn-secondary px-2.5 py-1 rounded-md no-underline">School Lunches &darr;</a>
-              <button onclick="autoFillDinners()" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer" title="Fill empty dinners from Mainstays">Auto-Fill Dinners</button>
+              <div class="inline-flex items-center rounded-md border border-card overflow-hidden" role="group" aria-label="Auto-fill open meal slots">
+                <button type="button" onclick="autoFillAllMeals()" class="px-2.5 py-1 surface-subtle hover:opacity-80 font-medium cursor-pointer border-r border-card" title="Fill all open Breakfast, Lunch &amp; Dinner slots for the week">&#9889; Auto-Fill All</button>
+                <button type="button" onclick="autoFillMeals('Breakfast')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Breakfast slots (quick on weekdays, weekend favorites on Sat/Sun/holidays)">Breakfasts</button>
+                <button type="button" onclick="autoFillMeals('Lunch')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Lunch slots (1 serv on school days, 4 serv on weekends/holidays)">Lunches</button>
+                <button type="button" onclick="autoFillMeals('Dinner')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer" title="Fill open Dinner slots (Easy &le;45m on weekdays, longer meals on weekends/holidays)">Dinners</button>
+              </div>
               <button onclick="clearWeekPlan()" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer text-error">Clear Week</button>
             </div>
           </div>
@@ -8455,22 +8460,123 @@
       renderAll();
     }
 
-    function autoFillDinners() {
-      const week = getCurrentWeekData();
-      const dinners = state.recipes.filter(r => r.mealType === 'Dinner');
-      const pool = [...dinners.filter(r => r.mainstay), ...dinners.filter(r => !r.mainstay)];
-      const used = new Set(DAYS.map(d => week.meals[d]?.Dinner?.recipeId).filter(Boolean));
-      const avail = pool.filter(r => !used.has(r.id)).concat(pool);
-      let pi = 0, filled = 0;
-      for (const d of DAYS) {
-        if (!week.meals[d].Dinner.recipeId && pi < avail.length) {
-          week.meals[d].Dinner.recipeId = avail[pi++].id;
-          if (!week.meals[d].Dinner.servings) week.meals[d].Dinner.servings = 4;
-          filled++;
-        }
+    function shuffleCopy(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
       }
+      return a;
+    }
+
+    function autoFillSlotInternal(week, slot) {
+      const allForSlot = state.recipes.filter(r => r.mealType === slot);
+      if (!allForSlot.length) return 0;
+
+      const isRelaxedDay = d => d === 'Sat' || d === 'Sun' || !!week.holidays?.[d];
+      const isWeekendTag = r => (r.tags || []).some(t => /weekend/i.test(t));
+      const isQuickEasy = r => getRecipeSkill(r) === 'Easy' && (Number(r.time) || 30) <= 45;
+      const isQuickBreakfast = r => (Number(r.time) || 15) <= 15 && !isWeekendTag(r);
+      const isWeekendSpecialBreakfast = r => isWeekendTag(r) || (Number(r.time) || 0) >= 18;
+      const isWeekendDinner = r => getRecipeSkill(r) !== 'Easy' || (Number(r.time) || 30) > 45 || isWeekendTag(r);
+
+      const usedIds = new Set(
+        DAYS.map(d => week.meals[d]?.[slot]?.recipeId).filter(id => id && id !== '__CUSTOM__')
+      );
+
+      // Build shuffled priority buckets so every Auto-Fill feels fresh while favoring Mainstays
+      const mainstays = shuffleCopy(allForSlot.filter(r => r.mainstay));
+      const regulars = shuffleCopy(allForSlot.filter(r => !r.mainstay));
+      const orderedPool = [...mainstays, ...regulars];
+
+      const pickForDay = (day, prevId) => {
+        const relaxed = isRelaxedDay(day);
+        let preferred;
+        if (slot === 'Breakfast') {
+          preferred = relaxed
+            ? orderedPool.filter(isWeekendSpecialBreakfast)
+            : orderedPool.filter(isQuickBreakfast);
+        } else if (slot === 'Dinner') {
+          preferred = relaxed
+            ? orderedPool.filter(isWeekendDinner)
+            : orderedPool.filter(isQuickEasy);
+        } else {
+          // Lunch: on school days prefer lighter/1-person + leftovers; on weekends/holidays prefer family lunches
+          preferred = relaxed
+            ? orderedPool.filter(r => r.id !== 'ln-alex-salad')
+            : orderedPool;
+        }
+        const candidates = [...preferred, ...orderedPool.filter(r => !preferred.includes(r))];
+
+        // 1) Prefer unused this week AND not same as yesterday
+        let chosen = candidates.find(r => !usedIds.has(r.id) && r.id !== prevId);
+        // 2) If pool is smaller than 7 (e.g. Lunch with 5 recipes), allow reuse but avoid consecutive days
+        if (!chosen) chosen = candidates.find(r => r.id !== prevId);
+        // 3) Fallback to first candidate
+        if (!chosen) chosen = candidates[0];
+        return chosen;
+      };
+
+      let filled = 0;
+      let prevId = '';
+      for (const d of DAYS) {
+        const entry = week.meals[d]?.[slot];
+        if (!entry) continue;
+        const alreadyFilled = Boolean(
+          (entry.recipeId && entry.recipeId !== '__CUSTOM__') ||
+          (entry.recipeId === '__CUSTOM__' && (entry.customText || '').trim())
+        );
+        if (alreadyFilled) {
+          prevId = entry.recipeId;
+          continue;
+        }
+        const rec = pickForDay(d, prevId);
+        if (!rec) continue;
+        entry.recipeId = rec.id;
+        entry.customText = '';
+        if (!entry.servings || entry.servings === 0) {
+          if (slot === 'Lunch') {
+            entry.servings = isRelaxedDay(d) ? 4 : 1;
+          } else {
+            entry.servings = 4;
+          }
+        }
+        usedIds.add(rec.id);
+        prevId = rec.id;
+        filled++;
+      }
+      return filled;
+    }
+
+    function autoFillMeals(slot) {
+      const week = getCurrentWeekData();
+      const filled = autoFillSlotInternal(week, slot);
       renderAll();
-      showToast(filled ? `Filled ${filled} open dinner${filled === 1 ? '' : 's'}` : 'All dinners already filled!');
+      const label = slot.toLowerCase();
+      const plural = slot === 'Lunch' ? 'lunches' : `${label}s`;
+      showToast(filled ? `Filled ${filled} open ${filled === 1 ? label : plural}!` : `All ${plural} already filled!`);
+    }
+
+    function autoFillAllMeals() {
+      const week = getCurrentWeekData();
+      const b = autoFillSlotInternal(week, 'Breakfast');
+      const l = autoFillSlotInternal(week, 'Lunch');
+      const d = autoFillSlotInternal(week, 'Dinner');
+      const total = b + l + d;
+      renderAll();
+      if (!total) {
+        showToast('All Breakfast, Lunch & Dinner slots are already filled!');
+        return;
+      }
+      const parts = [];
+      if (b) parts.push(`${b} breakfast${b === 1 ? '' : 's'}`);
+      if (l) parts.push(`${l} lunch${l === 1 ? '' : 'es'}`);
+      if (d) parts.push(`${d} dinner${d === 1 ? '' : 's'}`);
+      showToast(`Auto-filled ${parts.join(', ')}!`);
+    }
+
+    function autoFillDinners() {
+      return autoFillMeals('Dinner');
     }
 
     function clearWeekPlan() {
