@@ -5216,6 +5216,7 @@
             }))
           : [];
         const fts = Array.isArray(r.ft) ? r.ft : [];
+        const stepsArr = Array.isArray(r.st) ? r.st.filter(Boolean) : [];
         const rec = {
           id: r.id,
           name: r.n || 'Untitled Recipe',
@@ -5238,7 +5239,8 @@
             ? { calories: r.nu[0], protein: r.nu[1], carbs: r.nu[2], fat: r.nu[3], fiber: r.nu[4] }
             : { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
           description: r.d || '',
-          notes: '',
+          notes: stepsArr.join('\n'),
+          hasArchivedSteps: stepsArr.length > 0,
           kidNote: '',
           mainstay: false,
           isBlogDb: true,
@@ -5332,7 +5334,7 @@
         kidNote: b.kidNote || '',
         tags: [...(b.foodTypes || [])],
         ingredients: b.ingredients.map(i => ({ ...i })),
-        notes: b.description || '',
+        notes: b.notes || b.description || '',
         mainstay: !!asMainstay
       };
       state.recipes.unshift(clone);
@@ -8971,7 +8973,7 @@
             : `<p class="text-muted italic">No ingredients added yet — click Edit Recipe to add them.</p>`}
         </div>
 
-        ${stepsHtml ? `<div class="space-y-2"><h4 class="font-semibold text-sm">Cooking Instructions</h4><div class="surface-content rounded-lg p-3.5">${stepsHtml}</div></div>` : ''}
+        ${stepsHtml ? `<div class="space-y-2"><div class="flex items-center justify-between gap-2"><h4 class="font-semibold text-sm">Cooking Instructions</h4>${rec.isBlogDb && rec.hasArchivedSteps ? `<span class="badge-accent px-2 py-0.5 rounded-full text-[10px] font-medium">&#10003; Archived Offline</span>` : ''}</div><div class="surface-content rounded-lg p-3.5">${stepsHtml}</div></div>` : ''}
       `;
 
       const assignBenchBtn = document.getElementById('rv-assign-bench-btn');
@@ -9003,7 +9005,7 @@
             image: rec.image || '',
             source: rec.source || '',
             sourceUrl: rec.sourceUrl || '',
-            notes: rec.description || '',
+            notes: rec.notes || rec.description || '',
             day: activeModalContext?.day || 'Mon',
             slot: activeModalContext?.slot || (['Breakfast', 'Lunch', 'Dinner'].includes(rec.mealType) ? rec.mealType : 'Dinner'),
             scope: 'week'

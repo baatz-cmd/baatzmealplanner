@@ -306,6 +306,56 @@ def extract_image_url(img, page_html=""):
     best = best.replace("fit=225%2C225", "fit=600%2C600").replace("fit=225,225", "fit=600,600")
     return best
 
+def extract_instructions(raw):
+    """Extract clean ordered step strings from Schema.org recipeInstructions."""
+    if not raw:
+        return []
+    steps = []
+
+    def add_step(text, section_name=""):
+        s = clean_text(text)
+        if not s or len(s) < 4:
+            return
+        # Strip redundant leading step numbers like "1." or "Step 1:"
+        s = re.sub(r"^(?:step\s*)?\d+[\.\):\-]\s+", "", s, flags=re.I).strip()
+        if not s:
+            return
+        if section_name:
+            sec = clean_text(section_name).rstrip(":")
+            if sec and not s.lower().startswith(sec.lower()):
+                s = f"[{sec}] {s}"
+        if steps and steps[-1] == s:
+            return
+        steps.append(s)
+
+    def walk(node, section_name=""):
+        if not node:
+            return
+        if isinstance(node, str):
+            # Split multi-line instruction blocks cleanly
+            parts = [p.strip() for p in re.split(r"(?:\r?\n)+", node) if p.strip()]
+            for p in parts:
+                add_step(p, section_name)
+                section_name = ""
+        elif isinstance(node, list):
+            first = True
+            for item in node:
+                walk(item, section_name if first else "")
+                if steps:
+                    first = False
+        elif isinstance(node, dict):
+            ntype = str(node.get("@type") or "")
+            if "HowToSection" in ntype or "itemListElement" in node:
+                sec = node.get("name") or section_name
+                walk(node.get("itemListElement") or node.get("steps"), sec)
+            else:
+                txt = node.get("text") or node.get("description") or node.get("name") or ""
+                if txt:
+                    add_step(txt, section_name)
+
+    walk(raw)
+    return steps
+
 def guess_aisle_idx(item_name):
     s = item_name.lower()
     if re.search(r"\b(frozen|ice cream|edamame|tater tot|waffle)\b", s) and "fresh" not in s:
@@ -727,6 +777,7 @@ def crawl_blog_incremental(blog_idx, blog, batch_limit, existing_urls, existing_
 
         img = extract_image_url(rec_ld.get("image"), page_html)
         skill = classify_skill(title, food_tags, prep, total, len(parsed_ings))
+        steps = extract_instructions(rec_ld.get("recipeInstructions"))
 
         seen_titles.add(t_key)
         next_seq += 1
@@ -757,6 +808,8 @@ def crawl_blog_incremental(blog_idx, blog, batch_limit, existing_urls, existing_
             entry["d"] = desc
         if img:
             entry["im"] = img
+        if steps:
+            entry["st"] = steps
 
         new_results.append(entry)
         if len(new_results) % 50 == 0:
@@ -784,6 +837,115 @@ def build_self_contained_bundle(repo_root, bundle_out):
     atomic_write(bundle_out, bundled)
     print(f"Bundled standalone HTML -> {bundle_out} ({os.path.getsize(bundle_out)/(1024*1024):.2f} MB)", flush=True)
 
+def backfill_instructions_mode(meal_filter, repo_root, bundle_out=None):
+    t0 = time.time()
+    json_path = os.path.join(repo_root, "recipes_db.json")
+    js_path = os.path.join(repo_root, "recipes_db.js")
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    recipes = data.get("recipes") or []
+    sources = data.get("sources") or []
+    orig_count = len(recipes)
+
+    targets_by_blog = {}
+    for idx, r in enumerate(recipes):
+        if meal_filter != "ALL" and r.get("m") != meal_filter:
+            continue
+        if r.get("st"):
+            continue
+        if not r.get("u"):
+            continue
+        targets_by_blog.setdefault(r.get("b"), []).append(idx)
+
+    total_targets = sum(len(v) for v in targets_by_blog.values())
+    print(f"Backfilling cooking instructions (filter={meal_filter}): {total_targets:,} recipes across {len(targets_by_blog)} blogs...", flush=True)
+    if total_targets == 0:
+        print("All matching recipes already have archived instructions!", flush=True)
+        return
+
+    blog_base_by_name = {b["name"]: b["base"] for b in BLOGS}
+
+    def worker(b_idx, rec_indices):
+        bname = sources[b_idx] if b_idx < len(sources) else f"blog-{b_idx}"
+        base = blog_base_by_name.get(bname)
+        rp = load_robots(base) if base else None
+        enriched = {}
+        consec_err = 0
+        for pos, ridx in enumerate(rec_indices, 1):
+            u = recipes[ridx]["u"]
+            if rp is not None:
+                try:
+                    if not rp.can_fetch(UA, u):
+                        continue
+                except Exception:
+                    pass
+            try:
+                page_html = fetch_url(u, timeout=10)
+                consec_err = 0
+            except urllib.error.HTTPError as he:
+                if he.code in (403, 429):
+                    print(f"  [!] {bname}: HTTP {he.code} at {pos}/{len(rec_indices)} — stopping politely ({len(enriched)} archived)", flush=True)
+                    break
+                consec_err += 1
+                if consec_err >= 8:
+                    break
+                continue
+            except Exception:
+                consec_err += 1
+                if consec_err >= 8:
+                    break
+                continue
+
+            time.sleep(0.14)
+            rec_ld = None
+            for m in re.finditer(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', page_html, re.S | re.I):
+                try:
+                    parsed = json.loads(m.group(1))
+                    rec_ld = find_recipe_in_ld(parsed)
+                    if rec_ld:
+                        break
+                except Exception:
+                    continue
+            if not rec_ld:
+                continue
+            steps = extract_instructions(rec_ld.get("recipeInstructions"))
+            if steps:
+                enriched[ridx] = steps
+            if pos % 50 == 0:
+                print(f"    ... {bname}: {pos}/{len(rec_indices)} checked ({len(enriched)} archived)", flush=True)
+        print(f"  [✓] {bname}: archived instructions for {len(enriched)}/{len(rec_indices)} recipes", flush=True)
+        return enriched
+
+    total_archived = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(12, len(targets_by_blog))) as ex:
+        futs = {ex.submit(worker, b_idx, idxs): b_idx for b_idx, idxs in targets_by_blog.items()}
+        for fut in concurrent.futures.as_completed(futs):
+            try:
+                res_map = fut.result()
+                for ridx, steps in res_map.items():
+                    recipes[ridx]["st"] = steps
+                    total_archived += 1
+            except Exception as e:
+                print(f"  [!] worker error: {e}", flush=True)
+
+    assert len(recipes) == orig_count, "Safety check failed: recipe count changed!"
+    data["generatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    json_str = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    atomic_write(json_path, json_str)
+    js_str = "// Auto-generated append-only Food Blog Recipe Library (Schema.org JSON-LD metadata + instructions + source links)\nwindow.BLOG_RECIPE_DB = " + json_str + ";\n"
+    atomic_write(js_path, js_str)
+
+    if bundle_out:
+        build_self_contained_bundle(repo_root, bundle_out)
+
+    dinner_total = sum(1 for r in recipes if r.get("m") == "Dinner")
+    dinner_with_st = sum(1 for r in recipes if r.get("m") == "Dinner" and r.get("st"))
+    elapsed = time.time() - t0
+    print(f"\n=== BACKFILL COMPLETE in {elapsed:.1f}s ===", flush=True)
+    print(f"Newly archived: +{total_archived:,} recipes (0 deleted)", flush=True)
+    print(f"Dinner recipes with archived instructions: {dinner_with_st:,}/{dinner_total:,}", flush=True)
+    print(f"recipes_db.json: {os.path.getsize(json_path)/(1024*1024):.2f} MB", flush=True)
+
 def main():
     t0 = time.time()
     batch_limit = 120
@@ -796,6 +958,12 @@ def main():
         bundle_out = sys.argv[sys.argv.index("--bundle") + 1]
 
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if "--backfill-instructions" in sys.argv:
+        idx = sys.argv.index("--backfill-instructions")
+        meal_filter = sys.argv[idx + 1] if (idx + 1 < len(sys.argv) and not sys.argv[idx + 1].startswith("--")) else "Dinner"
+        backfill_instructions_mode(meal_filter, repo_root, bundle_out)
+        return
+
     json_path = os.path.join(repo_root, "recipes_db.json")
     js_path = os.path.join(repo_root, "recipes_db.js")
     checked_path = os.path.join(repo_root, "scripts", "scrape_checked_urls.json")
