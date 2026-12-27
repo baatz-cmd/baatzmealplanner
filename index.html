@@ -515,6 +515,20 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5">
           <input id="recipe-search" type="text" oninput="renderRecipes()" placeholder="Search recipes, ingredients, or tags..." class="input-field rounded-lg px-3 py-1.5 text-xs flex-1 min-w-[200px] max-w-md" />
           <div class="flex flex-wrap items-center gap-2">
+            <select id="recipe-skill" onchange="renderRecipes()" class="input-field rounded-lg px-2.5 py-1.5 text-xs cursor-pointer" title="Filter by skill level">
+              <option value="ALL">Any Skill</option>
+              <option value="Easy">Easy (Low Skill)</option>
+              <option value="EasyMed">Easy &amp; Medium</option>
+              <option value="Medium">Medium</option>
+              <option value="Project">Project / Weekend</option>
+            </select>
+            <select id="recipe-time" onchange="renderRecipes()" class="input-field rounded-lg px-2.5 py-1.5 text-xs cursor-pointer" title="Filter by total time">
+              <option value="ALL">Any Time</option>
+              <option value="30">&le; 30 min</option>
+              <option value="45">&le; 45 min</option>
+              <option value="60">&le; 60 min</option>
+              <option value="46">45+ min (Weekend)</option>
+            </select>
             <select id="recipe-sort" onchange="renderRecipes()" class="input-field rounded-lg px-2.5 py-1.5 text-xs cursor-pointer" title="Sort recipes">
               <option value="mainstay">Sort: Mainstays First</option>
               <option value="onhand-desc">Sort: Ready to Cook (On Hand)</option>
@@ -542,7 +556,7 @@
               <h2 class="font-semibold text-base">&#127760; Discover Top Food Blog Recipes</h2>
               <span id="disc-match-badge" class="badge-accent text-xs px-2 py-0.5 rounded-full font-medium tabular-nums"></span>
             </div>
-            <p class="text-xs text-muted mt-0.5">Search thousands of structured recipes from top food bloggers by food type, prep/cook time, cuisine, ingredients &amp; rating &mdash; click any recipe to view 20854 cost, add straight to your week, or open the original blog post.</p>
+            <p class="text-xs text-muted mt-0.5">Search thousands of structured recipes from top food bloggers by skill level, prep/cook time, food type, cuisine &amp; rating &mdash; click any recipe for 20854 cost, instant scheduling, or the original blog post.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <button type="button" onclick="pickRandomDiscoverRecipe()" class="btn-primary px-3 py-1.5 rounded-lg font-medium cursor-pointer" title="Pick a random recipe matching your active filters">&#127922; Surprise Me</button>
@@ -552,6 +566,15 @@
               <input type="file" accept=".json" onchange="loadBlogDbJsonFile(event)" class="hidden" />
             </label>
           </div>
+        </div>
+
+        <!-- Quick Mode Presets (Weekday Easy vs Weekend Project) -->
+        <div id="disc-preset-pills" class="flex flex-wrap items-center gap-1.5 text-xs">
+          <span class="text-muted font-medium mr-0.5">Quick presets:</span>
+          <button type="button" data-preset="weekday-dinner" onclick="applyDiscoverPreset('weekday-dinner')" class="px-2.5 py-1 rounded-full cursor-pointer pill-inactive font-medium">&#9889; Weekday Dinner (Easy/Med &middot; &le;45m)</button>
+          <button type="button" data-preset="fast-easy" onclick="applyDiscoverPreset('fast-easy')" class="px-2.5 py-1 rounded-full cursor-pointer pill-inactive font-medium">&#127859; Super Quick (Easy &middot; &le;30m)</button>
+          <button type="button" data-preset="weekend-project" onclick="applyDiscoverPreset('weekend-project')" class="px-2.5 py-1 rounded-full cursor-pointer pill-inactive font-medium">&#127863; Weekend Project (Longer / Elevated)</button>
+          <button type="button" data-preset="kid-weeknight" onclick="applyDiscoverPreset('kid-weeknight')" class="px-2.5 py-1 rounded-full cursor-pointer pill-inactive font-medium">&#128118; Kid-Friendly Weeknight (&le;45m)</button>
         </div>
 
         <!-- Row 1: Search + Core Dropdown Filters -->
@@ -574,7 +597,8 @@
             <option value="30">&le; 30 min total</option>
             <option value="45">&le; 45 min total</option>
             <option value="60">&le; 60 min total</option>
-            <option value="61">60+ min (Slow / Cozy)</option>
+            <option value="46">45+ min (Weekend / Slow)</option>
+            <option value="61">60+ min (Longer / Cozy)</option>
           </select>
           <select id="disc-prep-time" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer lg:col-span-2" title="Filter by active prep time">
             <option value="ALL">Any Prep Time</option>
@@ -582,6 +606,7 @@
             <option value="15">&le; 15 min prep</option>
             <option value="20">&le; 20 min prep</option>
             <option value="30">&le; 30 min prep</option>
+            <option value="31">30+ min prep (Weekend)</option>
           </select>
           <select id="disc-sort" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer lg:col-span-2" title="Sort recipes">
             <option value="popular">Sort: Top Rated</option>
@@ -594,8 +619,15 @@
           </select>
         </div>
 
-        <!-- Row 2: Blogger, Cuisine & Quick Toggles -->
+        <!-- Row 2: Skill Level, Blogger, Cuisine & Quick Toggles -->
         <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select id="disc-skill" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer font-medium" title="Filter by cooking skill level">
+            <option value="ALL">Any Skill Level</option>
+            <option value="Easy">Easy (Low Skill)</option>
+            <option value="EasyMed">Easy &amp; Medium (Weeknight)</option>
+            <option value="Medium">Medium</option>
+            <option value="Project">Project / Weekend</option>
+          </select>
           <select id="disc-blog" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer" title="Filter by food blogger">
             <option value="ALL">All Top Bloggers</option>
           </select>
@@ -859,6 +891,18 @@
               <label class="block text-muted mb-1 font-medium">$/Serv</label>
               <input id="re-cost" type="number" step="0.05" min="0" value="2.75" oninput="updateEditorCostPreview()" class="input-field rounded-lg px-2 py-1.5 w-full" />
             </div>
+          </div>
+          <div>
+            <label class="block text-muted mb-1 font-medium">Skill Level</label>
+            <select id="re-skill" class="input-field rounded-lg px-3 py-1.5 w-full">
+              <option value="Easy">Easy (Low Skill / Weeknight)</option>
+              <option value="Medium">Medium</option>
+              <option value="Project">Project / Weekend</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-muted mb-1 font-medium">Photo URL <span class="font-normal">(optional)</span></label>
+            <input id="re-image" type="url" class="input-field rounded-lg px-3 py-1.5 w-full" placeholder="https://..." />
           </div>
 
           <!-- Ingredients Builder (Placed right above Nutrition so users see live auto-calc!) -->
@@ -2831,6 +2875,7 @@
       });
       return {
         meals,
+        holidays: {},
         baking: [],
         childLunches: defaultChildWeekLunches(),
         activeKidStaples: defaultActiveKidStaplesMap(DEFAULT_KIDS_STAPLES),
@@ -3015,6 +3060,46 @@
     let BLOG_SOURCES = [];
     let BLOG_SOURCE_COUNTS = new Map();
 
+    function getRecipeSkill(r) {
+      if (!r) return 'Medium';
+      if (r.skill === 'Easy' || r.skill === 'Medium' || r.skill === 'Project') return r.skill;
+      const title = String(r.name || '');
+      const prep = Number(r.prepTime) || 0;
+      const total = Number(r.time) || 30;
+      const ingCount = Array.isArray(r.ingredients) ? r.ingredients.length : 0;
+      const isSlow = /slow cooker|crockpot|crock pot/i.test(title) || (r.tags || []).includes('Slow Cooker');
+      if (/\b(lasagna|risotto|braised|wellington|brisket|pot roast|short rib|dumpling|sourdough|croissant|puff pastry|tart|pie|cheesecake|layer cake|tiramisu|ramen|pho|birria|paella|bolognese|ravioli|stuffed shells|pot pie)\b/i.test(title)) return 'Project';
+      if (prep >= 30 || ingCount >= 16 || (total >= 75 && !isSlow && prep >= 15) || (total >= 120 && !isSlow)) return 'Project';
+      if (isSlow && prep <= 15 && ingCount <= 12) return 'Easy';
+      if (ingCount <= 8 && total <= 35 && prep <= 15) return 'Easy';
+      if (/\b(easy|simple|quick|sheet pan|one pot|one-pot|air fryer|quesadilla|taco|sandwich|salad|oatmeal|eggs|bagel|toast|pancake|leftover|grilled cheese|tuna|hummus|yogurt)\b/i.test(title) && total <= 45 && ingCount <= 11) return 'Easy';
+      return 'Medium';
+    }
+
+    function matchesSkillFilter(r, filter) {
+      if (!filter || filter === 'ALL') return true;
+      const sk = getRecipeSkill(r);
+      if (filter === 'EasyMed') return sk === 'Easy' || sk === 'Medium';
+      return sk === filter;
+    }
+
+    function matchesTimeFilter(r, maxTotal) {
+      if (!maxTotal || maxTotal === 'ALL') return true;
+      const lim = Number(maxTotal);
+      const t = Number(r.time) || 0;
+      if (lim === 46) return t >= 45;
+      if (lim === 61) return t > 60;
+      return t > 0 && t <= lim;
+    }
+
+    function skillBadgeHtml(skill, compact = false) {
+      const sk = skill || 'Medium';
+      const pad = compact ? 'px-1.5 py-0 text-[10px]' : 'px-1.5 py-0.5 text-[11px]';
+      if (sk === 'Easy') return `<span class="badge-accent ${pad} rounded-md font-medium">Easy</span>`;
+      if (sk === 'Project') return `<span class="badge-warning ${pad} rounded-md font-medium">Project</span>`;
+      return `<span class="badge-pill ${pad} rounded-md font-medium">Medium</span>`;
+    }
+
     function hydrateBlogRecipeDb(rawDb) {
       BLOG_RECIPES = [];
       BLOG_RECIPE_MAP = new Map();
@@ -3043,6 +3128,7 @@
           sourceUrl: r.u || '',
           image: r.im || '',
           mealType: r.m || 'Dinner',
+          skill: r.sk || '',
           prepTime: Number(r.pt) || 0,
           cookTime: Number(r.ct) || 0,
           time: Number(r.tt) || 30,
@@ -3063,8 +3149,9 @@
           isBlogDb: true,
           ingredients: ings
         };
+        if (!rec.skill) rec.skill = getRecipeSkill(rec);
         rec._nameLower = rec.name.toLowerCase();
-        rec._searchText = `${rec._nameLower} ${srcName.toLowerCase()} ${rec.mealType.toLowerCase()} ${rec.cuisine.toLowerCase()} ${fts.join(' ').toLowerCase()} ${ings.map(i => i.item).join(' ').toLowerCase()}`;
+        rec._searchText = `${rec._nameLower} ${srcName.toLowerCase()} ${rec.mealType.toLowerCase()} ${rec.skill.toLowerCase()} ${rec.cuisine.toLowerCase()} ${fts.join(' ').toLowerCase()} ${ings.map(i => i.item).join(' ').toLowerCase()}`;
         BLOG_RECIPES.push(rec);
         BLOG_RECIPE_MAP.set(rec.id, rec);
         BLOG_SOURCE_COUNTS.set(srcName, (BLOG_SOURCE_COUNTS.get(srcName) || 0) + 1);
@@ -3106,6 +3193,7 @@
         sourceUrl: b.sourceUrl,
         image: b.image,
         mealType: b.mealType,
+        skill: getRecipeSkill(b),
         prepTime: b.prepTime,
         cookTime: b.cookTime,
         time: b.time,
@@ -3574,7 +3662,12 @@
 
       for (const day of SCHOOL_DAYS) {
         childBoxes[day] = {};
+        const isHoliday = !!week.holidays?.[day];
         for (const child of ['Zoe', 'Clara']) {
+          if (isHoliday) {
+            childBoxes[day][child] = { packed: false, status: 'Holiday / No school', grossCost: 0, netGroceryCost: 0, calories: 0, protein: 0 };
+            continue;
+          }
           const box = week.childLunches?.[day]?.[child];
           const m = calcChildBoxMetrics(box, ideaByName, activeStapleKeys);
           childBoxes[day][child] = m;
@@ -3805,6 +3898,7 @@
 
         for (const day of SCHOOL_DAYS) {
           if (!allowedDays.has(day)) continue;
+          if (week.holidays?.[day]) continue;
           const dayBoxes = week.childLunches[day] || {};
           for (const child of ['Zoe', 'Clara']) {
             const box = dayBoxes[child];
@@ -4214,6 +4308,8 @@
       inputEl: null,
       filterActive: false,
       mode: 'slot',
+      skillFilter: 'ALL',
+      timeFilter: 'ALL',
       activeIdx: -1,
       options: [],
       committed: false
@@ -4314,7 +4410,11 @@
       mealCombo.slot = slot;
       mealCombo.inputEl = inputEl;
       mealCombo.filterActive = false;
-      if (!alreadySame) mealCombo.mode = 'slot';
+      if (!alreadySame) {
+        mealCombo.mode = 'slot';
+        mealCombo.skillFilter = 'ALL';
+        mealCombo.timeFilter = 'ALL';
+      }
       mealCombo.activeIdx = -1;
       mealCombo.committed = false;
       inputEl.setAttribute('aria-expanded', 'true');
@@ -4350,6 +4450,8 @@
         mealCombo.slot = slot;
         mealCombo.inputEl = inputEl;
         mealCombo.mode = 'slot';
+        mealCombo.skillFilter = 'ALL';
+        mealCombo.timeFilter = 'ALL';
         inputEl.setAttribute('aria-expanded', 'true');
       }
       mealCombo.committed = false;
@@ -4369,6 +4471,38 @@
       positionMealComboPopover();
     }
 
+    function toggleMealComboSkill(sk) {
+      if (!mealCombo.open) return;
+      mealCombo.skillFilter = mealCombo.skillFilter === sk ? 'ALL' : sk;
+      mealCombo.activeIdx = -1;
+      renderMealComboPopover();
+      positionMealComboPopover();
+    }
+
+    function toggleMealComboTime(tf) {
+      if (!mealCombo.open) return;
+      mealCombo.timeFilter = mealCombo.timeFilter === tf ? 'ALL' : tf;
+      mealCombo.activeIdx = -1;
+      renderMealComboPopover();
+      positionMealComboPopover();
+    }
+
+    function toggleMealComboDayPreset(kind) {
+      if (!mealCombo.open) return;
+      if (kind === 'weekday') {
+        const already = mealCombo.skillFilter === 'EasyMed' && mealCombo.timeFilter === '45';
+        mealCombo.skillFilter = already ? 'ALL' : 'EasyMed';
+        mealCombo.timeFilter = already ? 'ALL' : '45';
+      } else {
+        const already = mealCombo.skillFilter === 'Project';
+        mealCombo.skillFilter = already ? 'ALL' : 'Project';
+        mealCombo.timeFilter = 'ALL';
+      }
+      mealCombo.activeIdx = -1;
+      renderMealComboPopover();
+      positionMealComboPopover();
+    }
+
     function positionMealComboPopover() {
       const pop = document.getElementById('meal-combo-popover');
       if (!pop || !mealCombo.open || !mealCombo.inputEl || !document.body.contains(mealCombo.inputEl)) return;
@@ -4379,7 +4513,7 @@
       }
       pop.classList.remove('hidden');
 
-      const width = Math.min(window.innerWidth - 20, Math.max(rect.width, 364));
+      const width = Math.min(window.innerWidth - 20, Math.max(rect.width, 388));
       const left = Math.max(10, Math.min(rect.left, window.innerWidth - width - 10));
       const spaceBelow = window.innerHeight - rect.bottom - 12;
       const spaceAbove = rect.top - 12;
@@ -4402,18 +4536,21 @@
       const pop = document.getElementById('meal-combo-popover');
       if (!pop || !mealCombo.open) return;
 
-      const { day, slot, inputEl, filterActive, mode } = mealCombo;
+      const { day, slot, inputEl, filterActive, mode, skillFilter, timeFilter } = mealCombo;
       const week = getCurrentWeekData();
       const entry = week.meals?.[day]?.[slot] || { recipeId: '', customText: '', servings: 4, cook: 'Together' };
       const rawQuery = (inputEl?.value || '').trim();
       const queryLower = rawQuery.toLowerCase();
       const tokens = queryLower ? queryLower.split(/\s+/).filter(Boolean) : [];
       const isSearching = filterActive && tokens.length > 0;
+      const isWeekendOrHol = day === 'Sat' || day === 'Sun' || !!week.holidays?.[day];
 
       const onHandSet = getOnHandSet();
       const usedIds = getScheduledRecipeIdsThisWeek();
       const statsMap = new Map(state.recipes.map(r => [r.id, getRecipeOnHandStats(r, onHandSet)]));
       const personalIdSet = new Set(state.recipes.map(r => r.id));
+
+      const passesSkillAndTime = r => matchesSkillFilter(r, skillFilter) && matchesTimeFilter(r, timeFilter);
 
       const options = [];
       const renderRecipeRow = (r, matchedIng = '') => {
@@ -4426,6 +4563,7 @@
         const unitCost = getRecipeCostPerServing(r);
         const n = getRecipeNutrition(r);
         const inWeek = usedIds.has(r.id) && !isSelected;
+        const sk = getRecipeSkill(r);
 
         const readyBadge = st.total > 0
           ? (st.ready
@@ -4437,27 +4575,31 @@
           <button type="button"
                   data-combo-idx="${idx}"
                   onclick="selectMealComboOption(${idx})"
-                  class="meal-combo-option w-full text-left px-2.5 py-1.5 rounded-lg cursor-pointer flex flex-col gap-0.5 ${isSelected ? 'is-selected' : ''} ${isActive ? 'is-active' : ''}">
-            <div class="flex items-center justify-between gap-1.5 min-w-0">
-              <span class="font-medium text-main truncate">
-                ${r.mainstay ? '<span class="star-on mr-0.5">&#9733;</span>' : ''}${highlightComboMatch(r.name, isSearching ? tokens : [])}
-              </span>
-              <span class="flex items-center gap-1 shrink-0">
-                ${isSelected ? '<span class="text-accent font-semibold text-[11px]">&#10003;</span>' : ''}
-                ${inWeek ? '<span class="badge-pill px-1 py-0 rounded text-[10px] opacity-80">In week</span>' : ''}
-                ${readyBadge}
-                ${isActive ? '<span class="text-[10px] text-accent font-medium">&crarr;</span>' : ''}
-              </span>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-[11px] text-muted tabular-nums">
-              <span class="truncate">
-                ${r.isBlogDb ? `<span class="font-medium text-main">${escapeHtml(r.source)}</span>${r.rating ? ` &middot; &#9733;${r.rating.toFixed(1)}` : ''} &middot; ` : ''}
-                ${unitCost > 0 ? `${formatMoney(unitCost)}/ea` : '$0'}
-                ${n.calories ? ` &middot; ${n.calories} cal${n.protein ? ` &middot; ${n.protein}g P` : ''}` : ''}
-                ${r.time ? ` &middot; ${formatTime(r.time)}` : ''}
-                ${r.mealType !== slot ? ` &middot; ${escapeHtml(r.mealType)}` : ''}
-              </span>
-              ${matchedIng ? `<span class="text-accent shrink-0 truncate max-w-[110px]">Has: ${escapeHtml(matchedIng)}</span>` : ''}
+                  class="meal-combo-option w-full text-left px-2 py-1.5 rounded-lg cursor-pointer flex items-center gap-2 ${isSelected ? 'is-selected' : ''} ${isActive ? 'is-active' : ''}">
+            ${r.image ? `<img src="${escapeHtml(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" class="w-9 h-9 rounded-md object-cover shrink-0 surface-subtle" />` : ''}
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <div class="flex items-center justify-between gap-1.5 min-w-0">
+                <span class="font-medium text-main truncate">
+                  ${r.mainstay ? '<span class="star-on mr-0.5">&#9733;</span>' : ''}${highlightComboMatch(r.name, isSearching ? tokens : [])}
+                </span>
+                <span class="flex items-center gap-1 shrink-0">
+                  ${isSelected ? '<span class="text-accent font-semibold text-[11px]">&#10003;</span>' : ''}
+                  ${inWeek ? '<span class="badge-pill px-1 py-0 rounded text-[10px] opacity-80">In week</span>' : ''}
+                  ${skillBadgeHtml(sk, true)}
+                  ${readyBadge}
+                  ${isActive ? '<span class="text-[10px] text-accent font-medium">&crarr;</span>' : ''}
+                </span>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[11px] text-muted tabular-nums">
+                <span class="truncate">
+                  ${r.isBlogDb ? `<span class="font-medium text-main">${escapeHtml(r.source)}</span>${r.rating ? ` &middot; &#9733;${r.rating.toFixed(1)}` : ''} &middot; ` : ''}
+                  ${unitCost > 0 ? `${formatMoney(unitCost)}/ea` : '$0'}
+                  ${n.calories ? ` &middot; ${n.calories} cal${n.protein ? ` &middot; ${n.protein}g P` : ''}` : ''}
+                  ${r.time ? ` &middot; ${formatTime(r.time)}` : ''}
+                  ${r.mealType !== slot ? ` &middot; ${escapeHtml(r.mealType)}` : ''}
+                </span>
+                ${matchedIng ? `<span class="text-accent shrink-0 truncate max-w-[100px]">Has: ${escapeHtml(matchedIng)}</span>` : ''}
+              </div>
             </div>
           </button>
         `;
@@ -4488,6 +4630,7 @@
         const scored = [];
         let hasExactMatch = false;
         for (const r of state.recipes) {
+          if (!passesSkillAndTime(r)) continue;
           const hit = scoreRecipeComboMatch(r, queryLower, tokens);
           if (!hit) continue;
           if (r.name.trim().toLowerCase() === queryLower) hasExactMatch = true;
@@ -4500,11 +4643,11 @@
           a.r.name.localeCompare(b.r.name)
         );
 
-        // Also search Food Blog Recipe Database (3,300+ recipes) using pre-computed lowercase search text
         const blogScored = [];
         if (BLOG_RECIPES.length) {
           for (const r of BLOG_RECIPES) {
             if (personalIdSet.has(r.id)) continue;
+            if (!passesSkillAndTime(r)) continue;
             let ok = true;
             for (let ti = 0; ti < tokens.length; ti++) {
               if (!r._searchText.includes(tokens[ti])) { ok = false; break; }
@@ -4551,12 +4694,13 @@
           }
         } else {
           listHtml += renderCustomRow(rawQuery, false);
-          listHtml += `<div class="px-2.5 py-2 text-[11px] text-muted">No recipes match &ldquo;${escapeHtml(rawQuery)}&rdquo; &mdash; press Enter or click above to add it directly.</div>`;
+          listHtml += `<div class="px-2.5 py-2 text-[11px] text-muted">No recipes match &ldquo;${escapeHtml(rawQuery)}&rdquo;${skillFilter !== 'ALL' || timeFilter !== 'ALL' ? ' with the active skill/time toggle' : ''} &mdash; press Enter or click above to add it directly.</div>`;
         }
       } else {
-        const mealPool = mode === 'all'
+        const mealPool = (mode === 'all'
           ? [...state.recipes]
-          : state.recipes.filter(r => !['Baking & Dessert', 'Sauces & Basics'].includes(r.mealType));
+          : state.recipes.filter(r => !['Baking & Dessert', 'Sauces & Basics'].includes(r.mealType))
+        ).filter(passesSkillAndTime);
 
         const browseSort = (a, b) => {
           const sa = statsMap.get(a.id) || { ready: false, pct: 0 };
@@ -4577,6 +4721,9 @@
             listHtml += `<div class="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted border-t border-theme mt-1">Other Meals (${others.length})</div>`;
             listHtml += others.map(r => renderRecipeRow(r)).join('');
           }
+          if (!relevant.length && !others.length) {
+            listHtml += `<div class="px-2.5 py-3 text-muted text-center">No personal recipes match this skill/time filter &mdash; try the <strong>&#127760; Blogs</strong> tab!</div>`;
+          }
         } else if (mode === 'mainstays') {
           const list = mealPool.filter(r => r.mainstay).sort((a, b) =>
             ((b.mealType === slot ? 1 : 0) - (a.mealType === slot ? 1 : 0)) || a.name.localeCompare(b.name)
@@ -4584,7 +4731,7 @@
           listHtml += `<div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#9733; Family Mainstays (${list.length})</div>`;
           listHtml += list.length
             ? list.map(r => renderRecipeRow(r)).join('')
-            : `<div class="px-2.5 py-3 text-muted text-center">No mainstays saved yet.</div>`;
+            : `<div class="px-2.5 py-3 text-muted text-center">No mainstays match this filter.</div>`;
         } else if (mode === 'ready') {
           const list = mealPool
             .filter(r => {
@@ -4602,10 +4749,11 @@
           listHtml += `<div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#10003; Ready / Mostly On Hand (${list.length})</div>`;
           listHtml += list.length
             ? list.map(r => renderRecipeRow(r)).join('')
-            : `<div class="px-2.5 py-3 text-muted text-center">No recipes mostly on hand right now.</div>`;
+            : `<div class="px-2.5 py-3 text-muted text-center">No recipes mostly on hand match this filter.</div>`;
         } else if (mode === 'blogs') {
-          const slotBlogs = BLOG_RECIPES.filter(r => r.mealType === slot);
-          const showBlogs = (slotBlogs.length ? slotBlogs : BLOG_RECIPES).slice(0, 30);
+          const slotBlogs = BLOG_RECIPES.filter(r => r.mealType === slot && passesSkillAndTime(r));
+          const fallbackBlogs = slotBlogs.length ? slotBlogs : BLOG_RECIPES.filter(passesSkillAndTime);
+          const showBlogs = fallbackBlogs.slice(0, 30);
           listHtml += `
             <div class="px-2 py-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
               <span>&#127760; Top ${slot} Blog Recipes (${slotBlogs.length.toLocaleString()})</span>
@@ -4614,13 +4762,15 @@
           `;
           listHtml += showBlogs.length
             ? showBlogs.map(r => renderRecipeRow(r)).join('')
-            : `<div class="px-2.5 py-3 text-muted text-center">Blog database not loaded yet — open Discover tab to load recipes_db.json.</div>`;
+            : `<div class="px-2.5 py-3 text-muted text-center">No blog recipes match that skill/time combination.</div>`;
         } else {
           const list = mealPool.sort((a, b) =>
             ((b.mealType === slot ? 1 : 0) - (a.mealType === slot ? 1 : 0)) || browseSort(a, b)
           );
           listHtml += `<div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">All My Recipes (${list.length})</div>`;
-          listHtml += list.map(r => renderRecipeRow(r)).join('');
+          listHtml += list.length
+            ? list.map(r => renderRecipeRow(r)).join('')
+            : `<div class="px-2.5 py-3 text-muted text-center">No recipes match this skill/time filter.</div>`;
         }
       }
 
@@ -4633,6 +4783,10 @@
         const active = !isSearching && mode === id;
         return `<button type="button" onclick="setMealComboMode('${id}')" class="px-1.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer ${active ? 'pill-active' : 'pill-inactive'}">${label}</button>`;
       };
+      const skBtn = (val, label) => `<button type="button" onclick="toggleMealComboSkill('${val}')" class="px-1.5 py-0 rounded-full text-[10px] font-medium whitespace-nowrap cursor-pointer ${skillFilter === val ? 'pill-active' : 'badge-pill hover:opacity-80'}">${label}</button>`;
+      const tmBtn = (val, label) => `<button type="button" onclick="toggleMealComboTime('${val}')" class="px-1.5 py-0 rounded-full text-[10px] font-medium whitespace-nowrap cursor-pointer ${timeFilter === val ? 'pill-active' : 'badge-pill hover:opacity-80'}">${label}</button>`;
+      const weekdayPresetOn = skillFilter === 'EasyMed' && timeFilter === '45';
+      const weekendPresetOn = skillFilter === 'Project';
       const hasCurrentValue = Boolean(entry.recipeId || (entry.customText || '').trim());
 
       pop.innerHTML = `
@@ -4647,9 +4801,20 @@
           <button type="button"
                   onclick="suggestRandomMealForSlot('${day}', '${slot}')"
                   class="btn-secondary px-1.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer shrink-0"
-                  title="Pick an unscheduled ${slot.toLowerCase()} idea">
+                  title="Pick an unscheduled ${slot.toLowerCase()} idea matching your skill/time toggles">
             &#127922; Idea
           </button>
+        </div>
+        <div class="px-2 py-1 border-b border-card surface-content flex items-center gap-1 flex-wrap shrink-0">
+          ${isWeekendOrHol
+            ? `<button type="button" onclick="toggleMealComboDayPreset('weekend')" class="px-1.5 py-0 rounded-full text-[10px] font-medium whitespace-nowrap cursor-pointer ${weekendPresetOn ? 'pill-active' : 'badge-warning hover:opacity-85'}" title="Longer-prep / weekend project dishes">&#127863; Weekend</button>`
+            : `<button type="button" onclick="toggleMealComboDayPreset('weekday')" class="px-1.5 py-0 rounded-full text-[10px] font-medium whitespace-nowrap cursor-pointer ${weekdayPresetOn ? 'pill-active' : 'badge-accent hover:opacity-85'}" title="Easy &amp; Medium recipes in 45 min or less">&#9889; Weekday &le;45m</button>`}
+          ${skBtn('Easy', 'Easy')}
+          ${skBtn('Project', 'Project')}
+          <span class="text-muted text-[10px]">|</span>
+          ${tmBtn('30', '&le;30m')}
+          ${tmBtn('45', '&le;45m')}
+          ${tmBtn('46', '45m+')}
         </div>
         <div id="meal-combo-list" class="overflow-y-auto flex-1 p-1.5 space-y-0.5">
           ${listHtml}
@@ -4689,7 +4854,7 @@
         entry.recipeId = opt.recipeId;
         entry.customText = '';
         if (entry.servings === 0) {
-          const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day);
+          const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day) && !week.holidays?.[day];
           entry.servings = isWkdyLunch ? 1 : 4;
         }
       } else if (opt.type === 'custom') {
@@ -4704,16 +4869,18 @@
       const currentId = week.meals?.[day]?.[slot]?.recipeId || '';
       const usedIds = getScheduledRecipeIdsThisWeek();
       const useBlogs = mealCombo.mode === 'blogs' && BLOG_RECIPES.length > 0;
+      const { skillFilter, timeFilter } = mealCombo;
+      const passesST = r => matchesSkillFilter(r, skillFilter) && matchesTimeFilter(r, timeFilter);
 
       let picked = null;
       if (useBlogs) {
-        const blogPool = BLOG_RECIPES.filter(r => r.mealType === slot && r.id !== currentId && !usedIds.has(r.id)).slice(0, 150);
-        const fallback = blogPool.length ? blogPool : BLOG_RECIPES.slice(0, 150);
+        const blogPool = BLOG_RECIPES.filter(r => r.mealType === slot && r.id !== currentId && !usedIds.has(r.id) && passesST(r)).slice(0, 150);
+        const fallback = blogPool.length ? blogPool : BLOG_RECIPES.filter(r => r.id !== currentId && passesST(r)).slice(0, 150);
         if (fallback.length) picked = fallback[Math.floor(Math.random() * fallback.length)];
       } else {
-        const slotRecipes = state.recipes.filter(r => r.mealType === slot && r.id !== currentId);
+        const slotRecipes = state.recipes.filter(r => r.mealType === slot && r.id !== currentId && passesST(r));
         const unscheduled = slotRecipes.filter(r => !usedIds.has(r.id));
-        const pool = unscheduled.length ? unscheduled : (slotRecipes.length ? slotRecipes : state.recipes.filter(r => !['Baking & Dessert', 'Sauces & Basics'].includes(r.mealType) && r.id !== currentId));
+        const pool = unscheduled.length ? unscheduled : (slotRecipes.length ? slotRecipes : state.recipes.filter(r => !['Baking & Dessert', 'Sauces & Basics'].includes(r.mealType) && r.id !== currentId && passesST(r)));
         if (pool.length) {
           const onHandSet = getOnHandSet();
           const weighted = [];
@@ -4727,7 +4894,7 @@
       }
 
       if (!picked) {
-        showToast('No other meal ideas available yet!');
+        showToast('No recipes match that skill/time filter — try clearing a toggle or switching to 🌐 Blogs!');
         return;
       }
       mealCombo.committed = true;
@@ -4738,7 +4905,7 @@
       week.meals[day][slot].recipeId = picked.id;
       week.meals[day][slot].customText = '';
       if (week.meals[day][slot].servings === 0) {
-        const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day);
+        const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day) && !week.holidays?.[day];
         week.meals[day][slot].servings = isWkdyLunch ? 1 : 4;
       }
       renderAll();
@@ -4860,7 +5027,8 @@
 
     function servingsOptionLabel(n, day, slot) {
       if (n === 0) return '0 (Out/None)';
-      if (n === 1 && slot === 'Lunch' && !['Sat', 'Sun'].includes(day)) return '1 (Alex)';
+      const isHol = !!getCurrentWeekData().holidays?.[day];
+      if (n === 1 && slot === 'Lunch' && !['Sat', 'Sun'].includes(day) && !isHol) return '1 (Alex)';
       if (n === 4) return '4 (Family)';
       return `${n} meals`;
     }
@@ -4891,9 +5059,12 @@
                   onclick="openRecipeView('${rec.id}', { servings: ${entry.servings}, day: '${day}', slot: '${slot}' })"
                   class="meal-detail-chip w-full rounded-md px-2 py-1 text-left flex items-center justify-between gap-1.5 cursor-pointer text-xs tabular-nums"
                   title="Inspect scaled ingredients, 20854 cost, nutrition &amp; steps">
-            <span class="truncate text-muted">
-              <span class="font-semibold text-accent">${unitCost > 0 ? formatMoney(mealTotal) : '$0 left.'}</span>
-              ${n.calories ? ` &middot; ${n.calories} cal &middot; ${n.protein}g P` : ''}
+            <span class="flex items-center gap-1.5 min-w-0 truncate text-muted">
+              ${rec.image ? `<img src="${escapeHtml(rec.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" class="w-5 h-5 rounded object-cover shrink-0" />` : ''}
+              <span class="truncate">
+                <span class="font-semibold text-accent">${unitCost > 0 ? formatMoney(mealTotal) : '$0 left.'}</span>
+                ${n.calories ? ` &middot; ${n.calories} cal${n.protein ? ` &middot; ${n.protein}g P` : ''}` : ''}
+              </span>
             </span>
             <span class="text-accent font-medium shrink-0">Details &rsaquo;</span>
           </button>
@@ -4973,6 +5144,30 @@
       `;
     }
 
+    function toggleHolidayDay(day) {
+      const week = getCurrentWeekData();
+      if (!week.holidays || typeof week.holidays !== 'object') week.holidays = {};
+      const next = !week.holidays[day];
+      week.holidays[day] = next;
+      const isWknd = day === 'Sat' || day === 'Sun';
+
+      if (!isWknd && week.meals?.[day]?.Lunch) {
+        if (next && week.meals[day].Lunch.servings === 1) {
+          week.meals[day].Lunch.servings = 4;
+        } else if (!next && week.meals[day].Lunch.servings === 4) {
+          week.meals[day].Lunch.servings = 1;
+        }
+      }
+      renderAll();
+      if (!isWknd) {
+        showToast(next
+          ? `${DAY_NAMES[day]} marked Holiday / No School (Lunch → 4 Family, school boxes paused)`
+          : `${DAY_NAMES[day]} back to School day (school boxes active)`);
+      } else {
+        showToast(next ? `${DAY_NAMES[day]} marked as Holiday` : `${DAY_NAMES[day]} Holiday turned off`);
+      }
+    }
+
     function renderWeekRows(summary) {
       const weekKey = getCurrentWeekKey();
       const week = getCurrentWeekData();
@@ -4983,12 +5178,25 @@
         const dateStr = getDateForDay(weekKey, idx);
         const isToday = getDayISO(weekKey, idx) === todayISO;
         const isWknd = day === 'Sat' || day === 'Sun';
+        const isHoliday = !!week.holidays?.[day];
         const dm = week.meals[day] || {
           Breakfast: { recipeId: '', customText: '', servings: 4, cook: 'Together' },
-          Lunch: { recipeId: '', customText: '', servings: isWknd ? 4 : 1, cook: 'Alex' },
+          Lunch: { recipeId: '', customText: '', servings: (isWknd || isHoliday) ? 4 : 1, cook: 'Alex' },
           Dinner: { recipeId: '', customText: '', servings: 4, cook: 'Together' }
         };
         const dSum = summary.daily[day] || { cost: 0, calories: 0, protein: 0, fiber: 0 };
+
+        const dayBadgeBtn = isHoliday
+          ? `<button type="button" onclick="toggleHolidayDay('${day}')"
+                     class="badge-warning text-xs px-1.5 py-0.5 rounded-md font-medium inline-flex items-center gap-1 cursor-pointer hover:opacity-85"
+                     title="Holiday active — click to turn off">&#127881; ${isWknd ? 'Holiday' : 'Holiday · No School'}</button>`
+          : (isWknd
+              ? `<button type="button" onclick="toggleHolidayDay('${day}')"
+                         class="badge-pill text-xs px-1.5 py-0.5 rounded-md font-medium inline-flex items-center gap-1 cursor-pointer hover:opacity-80"
+                         title="Click to mark ${DAY_NAMES[day]} as a Holiday">Weekend</button>`
+              : `<button type="button" onclick="toggleHolidayDay('${day}')"
+                         class="badge-pill text-xs px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 cursor-pointer hover:opacity-80"
+                         title="Click to mark ${DAY_NAMES[day]} as Holiday / No School (switches lunch to Family &amp; skips school boxes)">School day</button>`);
 
         return `
           <article class="surface-card rounded-xl p-2.5 md:p-3 grid grid-cols-1 md:grid-cols-12 gap-2 items-stretch ${isToday ? 'day-today' : ''}">
@@ -5000,9 +5208,7 @@
                 </div>
                 <div class="text-xs text-muted">${dateStr}</div>
                 <div class="mt-1">
-                  ${isWknd
-                    ? `<span class="badge-warning text-xs px-1.5 py-0.5 rounded-md font-medium inline-block">Weekend</span>`
-                    : `<span class="text-xs text-muted">School day</span>`}
+                  ${dayBadgeBtn}
                 </div>
               </div>
               <div class="text-right md:text-left tabular-nums pt-0.5 md:pt-2 md:border-t md:border-theme">
@@ -5022,53 +5228,73 @@
       const week = getCurrentWeekData();
       const weekKey = getCurrentWeekKey();
       const cl = week.childLunches || defaultChildWeekLunches();
+      const holidayCount = SCHOOL_DAYS.filter(d => !!week.holidays?.[d]).length;
       const badge = document.getElementById('sl-summary-badge');
-      if (badge) badge.textContent = `${summary.schoolBoxCount} boxes · ~${formatMoney(summary.schoolGrossCost)}`;
+      if (badge) {
+        badge.textContent = `${summary.schoolBoxCount} boxes${holidayCount ? ` · ${holidayCount} holiday${holidayCount > 1 ? 's' : ''}` : ''} · ~${formatMoney(summary.schoolGrossCost)}`;
+      }
 
       document.getElementById('school-lunch-matrix').innerHTML = SCHOOL_DAYS.map((day, idx) => {
         const dateStr = getDateForDay(weekKey, idx);
+        const isHoliday = !!week.holidays?.[day];
         const dayObj = cl[day] || { Zoe: {}, Clara: {} };
         return `
           <div class="surface-content rounded-xl p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-theme">
-              <div class="font-semibold text-xs sm:text-sm">${DAY_NAMES[day]} <span class="font-normal text-muted ml-1">${dateStr}</span></div>
-              <button type="button" onclick="copyZoeToClara('${day}')" class="no-print text-xs text-accent hover:underline cursor-pointer">Copy Zoe &rarr; Clara</button>
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-xs sm:text-sm">${DAY_NAMES[day]} <span class="font-normal text-muted ml-1">${dateStr}</span></span>
+                ${isHoliday ? `<span class="badge-warning text-xs px-1.5 py-0 rounded-md font-medium">&#127881; Holiday</span>` : ''}
+              </div>
+              <div class="no-print flex items-center gap-2 text-xs">
+                <button type="button" onclick="toggleHolidayDay('${day}')"
+                        class="${isHoliday ? 'badge-warning' : 'badge-pill'} px-2 py-0.5 rounded-md font-medium cursor-pointer hover:opacity-85">
+                  ${isHoliday ? '&#127881; Holiday: On' : 'Mark Holiday'}
+                </button>
+                ${!isHoliday ? `<button type="button" onclick="copyZoeToClara('${day}')" class="text-accent hover:underline cursor-pointer">Copy Zoe &rarr; Clara</button>` : ''}
+              </div>
             </div>
 
-            <div class="hidden sm:grid sm:grid-cols-12 gap-2 text-xs text-muted font-medium px-1">
-              <div class="sm:col-span-2">Child</div>
-              <div class="sm:col-span-4">Main (cold / no-heat)</div>
-              <div class="sm:col-span-2">Fruit</div>
-              <div class="sm:col-span-2">Crunch / Dip</div>
-              <div class="sm:col-span-2">Extra / Note</div>
-            </div>
+            ${isHoliday ? `
+              <div class="flex flex-wrap items-center justify-between gap-2 py-1 text-xs text-muted">
+                <span>No school &mdash; Zoe &amp; Clara eating lunch at home (school lunchboxes paused &amp; excluded from grocery list).</span>
+                <button type="button" onclick="toggleHolidayDay('${day}')" class="no-print text-accent hover:underline cursor-pointer shrink-0">Switch back to School day</button>
+              </div>
+            ` : `
+              <div class="hidden sm:grid sm:grid-cols-12 gap-2 text-xs text-muted font-medium px-1">
+                <div class="sm:col-span-2">Child</div>
+                <div class="sm:col-span-4">Main (cold / no-heat)</div>
+                <div class="sm:col-span-2">Fruit</div>
+                <div class="sm:col-span-2">Crunch / Dip</div>
+                <div class="sm:col-span-2">Extra / Note</div>
+              </div>
 
-            ${['Zoe', 'Clara'].map(child => {
-              const box = dayObj[child] || { main: '', fruit: '', crunch: '', extra: '' };
-              const age = child === 'Zoe' ? '7' : '4';
-              const m = summary.childBoxes?.[day]?.[child];
-              const subMetric = m && m.packed ? `~${formatMoney(m.grossCost)} · ${m.calories} cal · ${m.protein}g P` : (m?.status || 'Not packed');
-              return `
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">
-                  <div class="sm:col-span-2 flex sm:flex-col items-center sm:items-start justify-between gap-1">
-                    <span class="badge-pill px-2 py-0.5 rounded-full font-semibold">${child} (${age})</span>
-                    <span class="text-xs text-muted tabular-nums">${escapeHtml(subMetric)}</span>
+              ${['Zoe', 'Clara'].map(child => {
+                const box = dayObj[child] || { main: '', fruit: '', crunch: '', extra: '' };
+                const age = child === 'Zoe' ? '7' : '4';
+                const m = summary.childBoxes?.[day]?.[child];
+                const subMetric = m && m.packed ? `~${formatMoney(m.grossCost)} · ${m.calories} cal · ${m.protein}g P` : (m?.status || 'Not packed');
+                return `
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs">
+                    <div class="sm:col-span-2 flex sm:flex-col items-center sm:items-start justify-between gap-1">
+                      <span class="badge-pill px-2 py-0.5 rounded-full font-semibold">${child} (${age})</span>
+                      <span class="text-xs text-muted tabular-nums">${escapeHtml(subMetric)}</span>
+                    </div>
+                    <div class="sm:col-span-4">
+                      <input list="dl-lunch-mains" value="${escapeHtml(box.main || '')}" onchange="updateChildLunch('${day}', '${child}', 'main', this.value)" placeholder="Pick or type main..." class="input-field rounded-md px-2 py-1.5 w-full text-xs" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <input list="dl-lunch-fruits" value="${escapeHtml(box.fruit || '')}" onchange="updateChildLunch('${day}', '${child}', 'fruit', this.value)" placeholder="Fruit..." class="input-field rounded-md px-2 py-1.5 w-full text-xs" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <input list="dl-lunch-crunch" value="${escapeHtml(box.crunch || '')}" onchange="updateChildLunch('${day}', '${child}', 'crunch', this.value)" placeholder="Crunch/dip..." class="input-field rounded-md px-2 py-1.5 w-full text-xs" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <input list="dl-lunch-extras" value="${escapeHtml(box.extra || '')}" onchange="updateChildLunch('${day}', '${child}', 'extra', this.value)" placeholder="Extra / note..." class="input-field rounded-md px-2 py-1.5 w-full text-xs" />
+                    </div>
                   </div>
-                  <div class="sm:col-span-4">
-                    <input list="dl-lunch-mains" value="${escapeHtml(box.main || '')}" onchange="updateChildLunch('${day}', '${child}', 'main', this.value)" placeholder="Pick or type main..." class="input-field rounded-md px-2 py-1.5 w-full text-xs" />
-                  </div>
-                  <div class="sm:col-span-2">
-                    <input list="dl-lunch-fruits" value="${escapeHtml(box.fruit || '')}" onchange="updateChildLunch('${day}', '${child}', 'fruit', this.value)" placeholder="Fruit..." class="input-field rounded-md px-2 py-1.5 w-full text-xs" />
-                  </div>
-                  <div class="sm:col-span-2">
-                    <input list="dl-lunch-crunch" value="${escapeHtml(box.crunch || '')}" onchange="updateChildLunch('${day}', '${child}', 'crunch', this.value)" placeholder="Crunch/dip..." class="input-field rounded-md px-2 py-1.5 w-full text-xs" />
-                  </div>
-                  <div class="sm:col-span-2">
-                    <input list="dl-lunch-extras" value="${escapeHtml(box.extra || '')}" onchange="updateChildLunch('${day}', '${child}', 'extra', this.value)" placeholder="Extra / note..." class="input-field rounded-md px-2 py-1.5 w-full text-xs" />
-                  </div>
-                </div>
-              `;
-            }).join('')}
+                `;
+              }).join('')}
+            `}
           </div>
         `;
       }).join('');
@@ -5275,6 +5501,7 @@
       const totalCost = unitCost * (r.servings || 4);
       const n = getRecipeNutrition(r);
       const oh = getRecipeOnHandStats(r, onHandSet);
+      const sk = getRecipeSkill(r);
       let ohBadge = '';
       if (oh.total > 0) {
         if (oh.have === oh.total) {
@@ -5286,32 +5513,46 @@
         }
       }
       return `
-        <article class="surface-card rounded-xl p-4 flex flex-col justify-between gap-3">
-          <div class="space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <div class="flex items-start gap-1.5 min-w-0">
-                <button onclick="toggleMainstay('${r.id}')" class="text-base leading-none mt-0.5 cursor-pointer ${r.mainstay ? 'star-on' : 'star-off'}" title="Toggle Mainstay">&#9733;</button>
-                <button onclick="openRecipeView('${r.id}')" class="text-left font-semibold text-sm leading-snug hover:text-accent hover:underline cursor-pointer">
-                  ${escapeHtml(r.name)}
-                </button>
+        <article class="surface-card rounded-xl overflow-hidden flex flex-col justify-between">
+          <div>
+            ${r.image ? `
+              <div class="relative h-32 surface-subtle overflow-hidden cursor-pointer" onclick="openRecipeView('${r.id}')">
+                <img src="${escapeHtml(r.image)}" alt="${escapeHtml(r.name)}" loading="lazy" referrerpolicy="no-referrer"
+                     onerror="this.parentElement.remove()"
+                     class="w-full h-full object-cover" />
+                ${r.source ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[11px] font-medium bg-black/70 text-white">${escapeHtml(r.source)}</span>` : ''}
               </div>
-              <span class="badge-pill text-xs px-2 py-0.5 rounded-full shrink-0">${escapeHtml(r.mealType || 'Dinner')}</span>
-            </div>
+            ` : ''}
+            <div class="p-4 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-1.5 min-w-0">
+                  <button onclick="toggleMainstay('${r.id}')" class="text-base leading-none mt-0.5 cursor-pointer ${r.mainstay ? 'star-on' : 'star-off'}" title="Toggle Mainstay">&#9733;</button>
+                  <button onclick="openRecipeView('${r.id}')" class="text-left font-semibold text-sm leading-snug hover:text-accent hover:underline cursor-pointer">
+                    ${escapeHtml(r.name)}
+                  </button>
+                </div>
+                <span class="badge-pill text-xs px-2 py-0.5 rounded-full shrink-0">${escapeHtml(r.mealType || 'Dinner')}</span>
+              </div>
 
-            <div class="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
-              <span class="badge-accent px-2 py-0.5 rounded-md font-medium">${unitCost > 0 ? formatMoney(unitCost) + '/serv' : '$0 (leftovers)'}</span>
-              ${unitCost > 0 ? `<span class="text-muted">(${formatMoney(totalCost)} total)</span>` : ''}
-              <span class="badge-pill px-2 py-0.5 rounded-md">${n.calories} cal</span>
-              <span class="badge-pill px-2 py-0.5 rounded-md">${n.protein}g P</span>
-              ${ohBadge}
-            </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
+                ${skillBadgeHtml(sk)}
+                <span class="badge-accent px-2 py-0.5 rounded-md font-medium">${unitCost > 0 ? formatMoney(unitCost) + '/serv' : '$0 (leftovers)'}</span>
+                ${unitCost > 0 ? `<span class="text-muted">(${formatMoney(totalCost)} total)</span>` : ''}
+                <span class="badge-pill px-2 py-0.5 rounded-md">${n.calories} cal</span>
+                <span class="badge-pill px-2 py-0.5 rounded-md">${n.protein}g P</span>
+                ${ohBadge}
+              </div>
 
-            <div class="text-xs text-muted">${formatTime(r.time)} &middot; ${r.servings || 4} serv &middot; ${(r.ingredients || []).length} ingr.</div>
-            ${r.kidNote ? `<div class="text-xs surface-content rounded-md px-2.5 py-1.5 text-muted">${escapeHtml(r.kidNote)}</div>` : ''}
+              <div class="text-xs text-muted">${formatTime(r.time)} &middot; ${r.servings || 4} serv &middot; ${(r.ingredients || []).length} ingr.</div>
+              ${r.kidNote ? `<div class="text-xs surface-content rounded-md px-2.5 py-1.5 text-muted">${escapeHtml(r.kidNote)}</div>` : ''}
+            </div>
           </div>
-          <div class="pt-2 border-t border-card flex items-center justify-between gap-2 text-xs">
+          <div class="px-4 py-2.5 border-t border-card flex items-center justify-between gap-2 text-xs">
             <button onclick="openRecipeView('${r.id}')" class="btn-primary px-2.5 py-1 rounded-md font-medium cursor-pointer">View Breakdown</button>
-            <button onclick="openRecipeEditor('${r.id}')" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer">${(r.ingredients || []).length ? 'Edit' : '+ Ingredients'}</button>
+            <div class="flex items-center gap-1.5">
+              ${r.sourceUrl ? `<a href="${escapeHtml(r.sourceUrl)}" target="_blank" rel="noopener noreferrer" class="btn-secondary px-2 py-1 rounded-md no-underline">Blog &nearr;</a>` : ''}
+              <button onclick="openRecipeEditor('${r.id}')" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer">${(r.ingredients || []).length ? 'Edit' : '+ Ingredients'}</button>
+            </div>
           </div>
         </article>
       `;
@@ -5336,12 +5577,16 @@
       }).join('');
 
       const q = (document.getElementById('recipe-search')?.value || '').trim().toLowerCase();
+      const skillFilter = document.getElementById('recipe-skill')?.value || 'ALL';
+      const timeFilter = document.getElementById('recipe-time')?.value || 'ALL';
       const sortBy = document.getElementById('recipe-sort')?.value || 'mainstay';
       const cat = state.recipeCategoryFilter || 'ALL';
       const filtered = state.recipes.filter(r => {
         if (cat === 'Mainstays' && !r.mainstay) return false;
         if (cat !== 'ALL' && cat !== 'Mainstays' && r.mealType !== cat) return false;
-        if (q && ![r.name, r.kidNote || '', ...(r.tags || []), ...(r.ingredients || []).map(i => i.item)].join(' ').toLowerCase().includes(q)) return false;
+        if (!matchesSkillFilter(r, skillFilter)) return false;
+        if (!matchesTimeFilter(r, timeFilter)) return false;
+        if (q && ![r.name, r.kidNote || '', getRecipeSkill(r), ...(r.tags || []), ...(r.ingredients || []).map(i => i.item)].join(' ').toLowerCase().includes(q)) return false;
         return true;
       });
 
@@ -5365,7 +5610,7 @@
     }
 
     // =========================================================================
-    // VIEW 3B: DISCOVER FOOD BLOG RECIPE DATABASE (3,300+ RECIPES)
+    // VIEW 3B: DISCOVER FOOD BLOG RECIPE DATABASE (5,000+ RECIPES)
     // =========================================================================
     const DISCOVER_FOOD_TYPES = [
       'Chicken', 'Beef & Pork', 'Seafood', 'Vegetarian',
@@ -5376,6 +5621,7 @@
     ];
     let discoverState = {
       foodTypes: new Set(),
+      activePreset: '',
       limit: 36,
       searchTimer: null,
       blogDropdownPopulated: false,
@@ -5400,24 +5646,73 @@
       const mealEl = document.getElementById('disc-meal');
       if (searchEl) searchEl.value = q;
       if (mealEl && mealType) mealEl.value = mealType;
+      discoverState.activePreset = '';
       discoverState.limit = 36;
       state.currentView = 'discover';
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function updateDiscoverPresetButtons() {
+      document.querySelectorAll('#disc-preset-pills [data-preset]').forEach(btn => {
+        const on = btn.dataset.preset === discoverState.activePreset;
+        btn.className = `px-2.5 py-1 rounded-full cursor-pointer font-medium ${on ? 'pill-active' : 'pill-inactive'}`;
+      });
+    }
+
+    function applyDiscoverPreset(presetId) {
+      if (discoverState.activePreset === presetId) {
+        resetDiscoverFilters();
+        return;
+      }
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setVal('disc-search', '');
+      setVal('disc-blog', 'ALL');
+      setVal('disc-cuisine', 'ALL');
+      setVal('disc-prep-time', 'ALL');
+      setVal('disc-sort', 'popular');
+      discoverState.foodTypes.clear();
+
+      if (presetId === 'weekday-dinner') {
+        setVal('disc-meal', 'Dinner');
+        setVal('disc-skill', 'EasyMed');
+        setVal('disc-total-time', '45');
+        setVal('disc-prep-time', '20');
+      } else if (presetId === 'fast-easy') {
+        setVal('disc-meal', 'Dinner');
+        setVal('disc-skill', 'Easy');
+        setVal('disc-total-time', '30');
+        setVal('disc-prep-time', '15');
+      } else if (presetId === 'weekend-project') {
+        setVal('disc-meal', 'Dinner');
+        setVal('disc-skill', 'Project');
+        setVal('disc-total-time', '46');
+      } else if (presetId === 'kid-weeknight') {
+        setVal('disc-meal', 'Dinner');
+        setVal('disc-skill', 'EasyMed');
+        setVal('disc-total-time', '45');
+        discoverState.foodTypes.add('Kid-Friendly');
+      }
+      discoverState.activePreset = presetId;
+      discoverState.limit = 36;
+      renderDiscover();
+    }
+
     function onDiscoverSearchInput() {
       clearTimeout(discoverState.searchTimer);
+      discoverState.activePreset = '';
       discoverState.limit = 36;
       discoverState.searchTimer = setTimeout(renderDiscover, 110);
     }
 
     function onDiscoverFilterChange() {
+      discoverState.activePreset = '';
       discoverState.limit = 36;
       renderDiscover();
     }
 
     function toggleDiscoverFoodType(ft) {
+      discoverState.activePreset = '';
       if (ft === 'ALL') {
         discoverState.foodTypes.clear();
       } else if (discoverState.foodTypes.has(ft)) {
@@ -5433,6 +5728,7 @@
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
       setVal('disc-search', '');
       setVal('disc-meal', 'ALL');
+      setVal('disc-skill', 'ALL');
       setVal('disc-total-time', 'ALL');
       setVal('disc-prep-time', 'ALL');
       setVal('disc-blog', 'ALL');
@@ -5441,6 +5737,7 @@
       const tr = document.getElementById('disc-top-rated'); if (tr) tr.checked = false;
       const oh = document.getElementById('disc-onhand-only'); if (oh) oh.checked = false;
       discoverState.foodTypes.clear();
+      discoverState.activePreset = '';
       discoverState.limit = 36;
       renderDiscover();
     }
@@ -5464,6 +5761,7 @@
       const q = (document.getElementById('disc-search')?.value || '').trim().toLowerCase();
       const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
       const meal = document.getElementById('disc-meal')?.value || 'ALL';
+      const skill = document.getElementById('disc-skill')?.value || 'ALL';
       const maxTotal = document.getElementById('disc-total-time')?.value || 'ALL';
       const maxPrep = document.getElementById('disc-prep-time')?.value || 'ALL';
       const blog = document.getElementById('disc-blog')?.value || 'ALL';
@@ -5474,11 +5772,12 @@
       const reqTypes = [...discoverState.foodTypes];
 
       const hasAnyFilter = Boolean(
-        tokens.length || meal !== 'ALL' || maxTotal !== 'ALL' || maxPrep !== 'ALL' ||
+        tokens.length || meal !== 'ALL' || skill !== 'ALL' || maxTotal !== 'ALL' || maxPrep !== 'ALL' ||
         blog !== 'ALL' || cuisine !== 'ALL' || topRated || onHandOnly || reqTypes.length
       );
       const resetBtn = document.getElementById('disc-reset-btn');
       if (resetBtn) resetBtn.classList.toggle('hidden', !hasAnyFilter);
+      updateDiscoverPresetButtons();
 
       const needOnHand = onHandOnly || sortBy === 'onhand-desc';
       const out = [];
@@ -5486,19 +5785,20 @@
       for (let i = 0; i < BLOG_RECIPES.length; i++) {
         const r = BLOG_RECIPES[i];
         if (meal !== 'ALL' && r.mealType !== meal) continue;
+        if (!matchesSkillFilter(r, skill)) continue;
         if (blog !== 'ALL' && r.source !== blog) continue;
         if (cuisine !== 'ALL' && r.cuisine !== cuisine) continue;
         if (topRated && (!r.rating || r.rating < 4.8)) continue;
+        if (!matchesTimeFilter(r, maxTotal)) continue;
 
-        if (maxTotal !== 'ALL') {
-          const lim = Number(maxTotal);
-          if (lim === 61) { if ((r.time || 0) <= 60) continue; }
-          else { if (!r.time || r.time > lim) continue; }
-        }
         if (maxPrep !== 'ALL') {
           const plim = Number(maxPrep);
-          const pVal = r.prepTime > 0 ? r.prepTime : (r.time > 0 && r.time <= plim ? r.time : 999);
-          if (pVal > plim) continue;
+          if (plim === 31) {
+            if ((r.prepTime || 0) < 30) continue;
+          } else {
+            const pVal = r.prepTime > 0 ? r.prepTime : (r.time > 0 && r.time <= plim ? r.time : 999);
+            if (pVal > plim) continue;
+          }
         }
         if (reqTypes.length) {
           let ftOk = true;
@@ -5534,7 +5834,6 @@
       } else if (sortBy === 'name') {
         out.sort((a, b) => a.name.localeCompare(b.name));
       }
-      // 'popular' already preserves the pre-sorted weighted rating * log(reviews) order!
       return out;
     }
 
@@ -5543,6 +5842,7 @@
       const isSaved = personalIdSet.has(r.id);
       const unitCost = getRecipeCostPerServing(r);
       const n = getRecipeNutrition(r);
+      const sk = getRecipeSkill(r);
       const timeBits = [];
       if (r.prepTime > 0) timeBits.push(`Prep ${formatTime(r.prepTime)}`);
       if (r.cookTime > 0) timeBits.push(`Cook ${formatTime(r.cookTime)}`);
@@ -5559,7 +5859,7 @@
           <div>
             ${r.image ? `
               <div class="relative h-36 surface-subtle overflow-hidden cursor-pointer" onclick="openRecipeView('${r.id}')">
-                <img src="${escapeHtml(r.image)}" alt="${escapeHtml(r.name)}" loading="lazy"
+                <img src="${escapeHtml(r.image)}" alt="${escapeHtml(r.name)}" loading="lazy" referrerpolicy="no-referrer"
                      onerror="this.parentElement.remove()"
                      class="w-full h-full object-cover" />
                 <div class="absolute top-2 left-2 flex items-center gap-1">
@@ -5586,6 +5886,7 @@
               </div>
 
               <div class="text-[11px] text-muted tabular-nums flex items-center gap-1.5 flex-wrap">
+                ${skillBadgeHtml(sk)}
                 <span class="badge-pill px-1.5 py-0.5 rounded-md font-medium text-main">&#9201; ${timeBits.join(' &middot; ')}</span>
               </div>
 
@@ -6297,7 +6598,8 @@
       if (rec.cookTime > 0) timeMeta.push(`Cook ${formatTime(rec.cookTime)}`);
       timeMeta.push(`Total ${formatTime(rec.time)}`);
       const ratingMeta = rec.rating ? ` · ★ ${rec.rating.toFixed(1)}${rec.ratingCount ? ` (${rec.ratingCount.toLocaleString()})` : ''}` : '';
-      document.getElementById('rv-meta').textContent = `${rec.mealType}${rec.cuisine ? ' · ' + rec.cuisine : ''} · ${timeMeta.join(' · ')} · Base ${baseServings} serv${rec.source ? ' · ' + rec.source : ''}${ratingMeta}`;
+      const skLabel = getRecipeSkill(rec);
+      document.getElementById('rv-meta').textContent = `${rec.mealType} · ${skLabel}${rec.cuisine ? ' · ' + rec.cuisine : ''} · ${timeMeta.join(' · ')} · Base ${baseServings} serv${rec.source ? ' · ' + rec.source : ''}${ratingMeta}`;
 
       const slotNeedsSync = activeModalContext.day && activeModalContext.slot &&
         (getCurrentWeekData().meals?.[activeModalContext.day]?.[activeModalContext.slot]?.servings !== scaled);
@@ -6332,17 +6634,20 @@
         }
       }
 
-      const sourceBannerHtml = rec.sourceUrl ? `
+      const sourceBannerHtml = (rec.sourceUrl || rec.image) ? `
         <div class="surface-content rounded-xl p-3 flex flex-wrap sm:flex-nowrap items-center gap-3">
-          ${rec.image ? `<img src="${escapeHtml(rec.image)}" alt="${escapeHtml(rec.name)}" onerror="this.remove()" class="w-16 h-16 rounded-lg object-cover shrink-0" />` : ''}
-          <div class="flex-1 min-w-0 space-y-1">
+          ${rec.image ? `<img src="${escapeHtml(rec.image)}" alt="${escapeHtml(rec.name)}" referrerpolicy="no-referrer" onerror="this.remove()" class="w-20 h-20 rounded-lg object-cover shrink-0 surface-subtle" />` : ''}
+          <div class="flex-1 min-w-0 space-y-1.5">
             ${rec.description ? `<p class="text-xs text-muted line-clamp-2">${escapeHtml(rec.description)}</p>` : ''}
             <div class="flex flex-wrap items-center gap-2">
-              <a href="${escapeHtml(rec.sourceUrl)}" target="_blank" rel="noopener noreferrer"
-                 class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium no-underline inline-flex items-center gap-1">
-                <span>View Full Instructions &amp; Photos on ${escapeHtml(rec.source || 'Original Blog')} &nearr;</span>
-              </a>
-              ${!isPersonal ? `
+              ${skillBadgeHtml(skLabel)}
+              ${rec.sourceUrl ? `
+                <a href="${escapeHtml(rec.sourceUrl)}" target="_blank" rel="noopener noreferrer"
+                   class="btn-primary px-3 py-1.5 rounded-lg text-xs font-medium no-underline inline-flex items-center gap-1">
+                  <span>View Full Instructions &amp; Photos on ${escapeHtml(rec.source || 'Original Blog')} &nearr;</span>
+                </a>
+              ` : ''}
+              ${!isPersonal && rec.isBlogDb ? `
                 <button type="button" onclick="saveBlogRecipeToPersonal('${rec.id}', false); renderRecipeViewModal();"
                         class="btn-secondary px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer">
                   + Save to My Recipes
@@ -6538,6 +6843,8 @@
       document.getElementById('re-servings').value = rec ? (rec.servings || 4) : (prefillMeta?.servings || 4);
       document.getElementById('re-time').value = rec ? (rec.time || 30) : 30;
       document.getElementById('re-cost').value = rec ? getRecipeCostPerServing(rec).toFixed(2) : '3.00';
+      document.getElementById('re-skill').value = rec ? getRecipeSkill(rec) : 'Easy';
+      document.getElementById('re-image').value = rec ? (rec.image || '') : '';
       document.getElementById('re-cal').value = n.calories;
       document.getElementById('re-pro').value = n.protein;
       document.getElementById('re-carb').value = n.carbs;
@@ -6586,6 +6893,8 @@
         name: document.getElementById('re-name').value.trim(),
         mainstay: document.getElementById('re-mainstay').checked,
         mealType: document.getElementById('re-mealtype').value,
+        skill: document.getElementById('re-skill').value || 'Easy',
+        image: (document.getElementById('re-image').value || '').trim(),
         servings: parseInt(document.getElementById('re-servings').value, 10) || 4,
         time: parseInt(document.getElementById('re-time').value, 10) || 30,
         costPerServing: !isNaN(costVal) && costVal >= 0 ? Math.round(costVal * 100) / 100 : 3.00,
@@ -6602,8 +6911,13 @@
         notes: document.getElementById('re-notes').value.trim()
       };
       const idx = state.recipes.findIndex(r => r.id === id);
-      if (idx >= 0) { obj.source = state.recipes[idx].source; state.recipes[idx] = obj; }
-      else state.recipes.unshift(obj);
+      if (idx >= 0) {
+        obj.source = state.recipes[idx].source;
+        obj.sourceUrl = state.recipes[idx].sourceUrl;
+        state.recipes[idx] = obj;
+      } else {
+        state.recipes.unshift(obj);
+      }
 
       let linkedMsg = '';
       if (pendingRecipeSlotLink) {

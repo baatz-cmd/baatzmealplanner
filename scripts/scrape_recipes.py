@@ -227,19 +227,84 @@ def parse_number(val):
     m = re.search(r"(\d+(?:\.\d+)?)", str(val))
     return float(m.group(1)) if m else 0
 
-def extract_image_url(img):
-    if not img:
+PROJECT_SKILL_RE = re.compile(
+    r"\b(lasagna|risotto|braised|wellington|brisket|pot roast|short rib|prime rib|roast turkey|roast duck|"
+    r"dumpling|gyoza|gnocchi|sourdough|croissant|puff pastry|danish|brioche|artisan bread|yeast|"
+    r"tart|galette|pie|cheesecake|layer cake|tiramisu|macaron|souffle|soufflé|profiterole|eclair|éclair|"
+    r"cannoli|baklava|cinnamon roll|babka|focaccia|ramen|pho|birria|mole|tamale|paella|cassoulet|"
+    r"bourguignon|bolognese|ossobuco|osso buco|coq au vin|cordon bleu|beef stroganoff|"
+    r"homemade pasta|ravioli|pierogi|empanada|wonton|bao|pad see ew|caramel|fudge|meringue|pavlova|"
+    r"stuffed shells|manicotti|moussaka|shepherd'?s pie|pot pie)\b",
+    re.I,
+)
+EASY_SKILL_RE = re.compile(
+    r"\b(easy|simple|quick|5-ingredient|3-ingredient|4-ingredient|6-ingredient|no-bake|no bake|"
+    r"sheet pan|sheet-pan|one pan|one-pan|one pot|one-pot|slow cooker|crockpot|crock pot|air fryer|"
+    r"dump|quesadilla|taco|tacos|sandwich|wrap|panini|salad|smoothie|oatmeal|overnight oats|"
+    r"toast|scramble|scrambled|omelet|omelette|grilled cheese|sloppy joe|stir[\s-]?fry|fried rice|"
+    r"pasta salad|grain bowl|burrito bowl|caprese|bruschetta|microwave|skillet)\b",
+    re.I,
+)
+
+def classify_skill(title, food_tags, prep, total, ing_count):
+    fts = set(food_tags or [])
+    is_slow = "Slow Cooker" in fts or bool(re.search(r"\b(slow cooker|crockpot|crock pot)\b", title or "", re.I))
+    if PROJECT_SKILL_RE.search(title or ""):
+        return "Project"
+    if prep >= 30 or ing_count >= 16:
+        return "Project"
+    if total >= 75 and not is_slow and prep >= 15:
+        return "Project"
+    if total >= 120 and not is_slow:
+        return "Project"
+    if is_slow and prep <= 15 and ing_count <= 12:
+        return "Easy"
+    if ing_count <= 8 and prep <= 15 and total <= 35:
+        return "Easy"
+    if EASY_SKILL_RE.search(title or "") and prep <= 15 and ing_count <= 11 and total <= 45:
+        return "Easy"
+    if ("30-Min" in fts or total <= 30) and prep <= 15 and ing_count <= 10:
+        return "Easy"
+    return "Medium"
+
+def extract_image_url(img, page_html=""):
+    candidates = []
+    def collect(val):
+        if not val:
+            return
+        if isinstance(val, str):
+            u = val.strip()
+            if u.startswith("http") and "#primaryimage" not in u:
+                candidates.append(u)
+        elif isinstance(val, list):
+            for x in val:
+                collect(x)
+        elif isinstance(val, dict):
+            u = str(val.get("url") or "").strip()
+            if u.startswith("http") and "#primaryimage" not in u:
+                candidates.append(u)
+    collect(img)
+
+    if not candidates and page_html:
+        m = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\'](https?://[^"\']+)["\']', page_html, re.I)
+        if not m:
+            m = re.search(r'<meta[^>]+content=["\'](https?://[^"\']+)["\'][^>]+property=["\']og:image["\']', page_html, re.I)
+        if m:
+            candidates.append(html.unescape(m.group(1).strip()))
+
+    if not candidates:
         return ""
-    if isinstance(img, str):
-        return img.strip()
-    if isinstance(img, list):
-        for x in img:
-            u = extract_image_url(x)
-            if u:
-                return u
-    if isinstance(img, dict):
-        return str(img.get("url") or img.get("@id") or "").strip()
-    return ""
+    # Prefer crisp medium/large photos over tiny 150px/225px thumbnails
+    def img_score(u):
+        if "225" in u or "150x150" in u or "300x300" in u:
+            return 1
+        if "500x500" in u or "600" in u or "800" in u or "1200" in u:
+            return 3
+        return 2
+    candidates.sort(key=img_score, reverse=True)
+    best = candidates[0]
+    best = best.replace("fit=225%2C225", "fit=600%2C600").replace("fit=225,225", "fit=600,600")
+    return best
 
 def guess_aisle_idx(item_name):
     s = item_name.lower()
@@ -660,7 +725,8 @@ def crawl_blog_incremental(blog_idx, blog, batch_limit, existing_urls, existing_
         if len(desc) > 155:
             desc = desc[:152].rsplit(" ", 1)[0].rstrip(" ,;:-") + "…"
 
-        img = extract_image_url(rec_ld.get("image"))
+        img = extract_image_url(rec_ld.get("image"), page_html)
+        skill = classify_skill(title, food_tags, prep, total, len(parsed_ings))
 
         seen_titles.add(t_key)
         next_seq += 1
@@ -671,6 +737,7 @@ def crawl_blog_incremental(blog_idx, blog, batch_limit, existing_urls, existing_
             "b": blog_idx,
             "u": u,
             "m": meal_type,
+            "sk": skill,
             "pt": prep,
             "ct": cook,
             "tt": total,
