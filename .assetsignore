@@ -1,8 +1,13 @@
-.git
-.github
+.git/
+.git/**
+.github/
+.github/**
+.wrangler/
+.wrangler/**
 .gitignore
 .assetsignore
 wrangler.jsonc
-scripts
+scripts/
+scripts/**
 README.md
 recipes_db.json
