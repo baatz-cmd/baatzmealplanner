@@ -1,0 +1,459 @@
+  <!-- MODAL: CLICKABLE RECIPE BREAKDOWN -->
+  <div id="modal-recipe-view" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('modal-recipe-view')">
+    <div class="surface-card rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-card flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 id="rv-title" class="font-semibold text-base sm:text-lg leading-snug"></h3>
+            <span id="rv-scope-badge" class="hidden text-xs px-2 py-0.5 rounded-full font-medium"></span>
+            <span id="rv-context-badge" class="hidden badge-accent text-xs px-2 py-0.5 rounded-full font-medium"></span>
+          </div>
+          <p id="rv-meta" class="text-xs text-muted mt-1"></p>
+        </div>
+        <button onclick="closeModal('modal-recipe-view')" class="text-muted hover:text-main text-xl leading-none px-2 py-0.5 cursor-pointer" aria-label="Close">&times;</button>
+      </div>
+      <div id="rv-scaler-bar" class="px-4 py-2.5 border-b border-card surface-content flex flex-wrap items-center justify-between gap-2 text-xs"></div>
+      <div id="rv-body" class="p-4 space-y-4 overflow-y-auto flex-1 text-xs leading-relaxed"></div>
+      <div class="p-3 border-t border-card surface-content space-y-2.5">
+        <div id="rv-quick-assign" class="flex flex-wrap items-center gap-1.5 text-xs pb-2 border-b border-theme">
+          <span class="font-medium text-muted">Plan for:</span>
+          <select id="rv-assign-day" class="input-field rounded-md px-2 py-1 text-xs cursor-pointer"></select>
+          <select id="rv-assign-slot" class="input-field rounded-md px-2 py-1 text-xs cursor-pointer">
+            <option value="Dinner">Dinner</option>
+            <option value="Lunch">Lunch</option>
+            <option value="Breakfast">Breakfast</option>
+          </select>
+          <button type="button" onclick="assignModalRecipeToWeek(false)" class="btn-primary px-2.5 py-1 rounded-md font-medium cursor-pointer" title="Schedule for this week only — does not add to your Permanent Bench">&#128197; Just This Week</button>
+          <button id="rv-assign-bench-btn" type="button" onclick="assignModalRecipeToWeek(true)" class="btn-secondary px-2.5 py-1 rounded-md font-medium cursor-pointer" title="Schedule for this week AND add permanently to My Bench">&#128218; Week + Bench</button>
+        </div>
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="rv-bench-btn" class="hidden btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer">&#128218; + Permanent Bench</button>
+            <button id="rv-mainstay-btn" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer"></button>
+          </div>
+          <div class="flex gap-2">
+            <button id="rv-edit-btn" class="btn-secondary px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer">Edit Recipe</button>
+            <button onclick="closeModal('modal-recipe-view')" class="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECIPE EDITOR (WITH LIVE 20854 AUTO-CALC FROM INGREDIENTS!) -->
+  <div id="modal-recipe-editor" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('modal-recipe-editor')">
+    <div class="surface-card rounded-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-card flex items-center justify-between">
+        <div>
+          <h3 id="re-heading" class="font-semibold text-base">New Recipe</h3>
+          <p class="text-xs text-muted">Choose &ldquo;Just for This Week&rdquo; or &ldquo;Permanent Bench&rdquo; &mdash; ingredients auto-calculate 20854 cost &amp; macros live</p>
+        </div>
+        <button onclick="closeModal('modal-recipe-editor')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
+      </div>
+      <form id="recipe-editor-form" onsubmit="saveRecipeForm(event)" class="p-4 space-y-4 overflow-y-auto flex-1 text-xs">
+        <input type="hidden" id="re-id" />
+        <input type="hidden" id="re-scope" value="bench" />
+
+        <!-- Save Destination Selector: Just for This Week vs Permanent Bench -->
+        <div class="surface-content rounded-xl p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold text-main">Where should this recipe live?</span>
+            <div class="inline-flex items-center gap-1 p-0.5 rounded-lg surface-subtle">
+              <button id="re-scope-week-btn" type="button" onclick="setEditorScope('week')" class="px-2.5 py-1 rounded-md font-medium cursor-pointer tab-inactive">&#128197; Just for This Week</button>
+              <button id="re-scope-bench-btn" type="button" onclick="setEditorScope('bench')" class="px-2.5 py-1 rounded-md font-medium cursor-pointer tab-active">&#128218; Permanent Bench</button>
+            </div>
+          </div>
+          <div id="re-scope-help" class="text-xs text-muted"></div>
+          <div id="re-slot-assign-row" class="flex flex-wrap items-center gap-2 pt-1 border-t border-theme">
+            <label id="re-assign-check-wrap" class="flex items-center gap-1.5 cursor-pointer select-none font-medium">
+              <input id="re-assign-check" type="checkbox" onchange="updateEditorScopeUI()" class="rounded cursor-pointer" />
+              <span id="re-assign-label">Assign to this week:</span>
+            </label>
+            <select id="re-assign-day" class="input-field rounded-md px-2 py-1 text-xs cursor-pointer"></select>
+            <select id="re-assign-slot" class="input-field rounded-md px-2 py-1 text-xs cursor-pointer">
+              <option value="Dinner">Dinner</option>
+              <option value="Lunch">Lunch</option>
+              <option value="Breakfast">Breakfast</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2 flex items-end gap-3">
+            <div class="flex-1">
+              <label class="block text-muted mb-1 font-medium">Recipe Name *</label>
+              <input id="re-name" type="text" required class="input-field rounded-lg px-3 py-1.5 w-full" placeholder="e.g., Weeknight Ground Beef Tacos" />
+            </div>
+            <label id="re-mainstay-wrap" class="flex items-center gap-1.5 pb-2 cursor-pointer select-none font-medium">
+              <input id="re-mainstay" type="checkbox" class="rounded cursor-pointer" />
+              <span>&#9733; Mainstay</span>
+            </label>
+          </div>
+          <div>
+            <label class="block text-muted mb-1 font-medium">Category</label>
+            <select id="re-mealtype" class="input-field rounded-lg px-3 py-1.5 w-full">
+              <option value="Dinner">Dinner</option>
+              <option value="Side">Side</option>
+              <option value="Lunch">Lunch</option>
+              <option value="Breakfast">Breakfast</option>
+              <option value="Snack">Snack</option>
+              <option value="Baking & Dessert">Baking &amp; Dessert</option>
+              <option value="Sauces & Basics">Sauces &amp; Basics</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-muted mb-1 font-medium">Base Serv.</label>
+              <input id="re-servings" type="number" min="1" max="48" value="4" oninput="onEditorIngredientsChanged()" class="input-field rounded-lg px-2 py-1.5 w-full" />
+            </div>
+            <div>
+              <label class="block text-muted mb-1 font-medium">Time (min)</label>
+              <input id="re-time" type="number" min="1" max="600" value="30" class="input-field rounded-lg px-2 py-1.5 w-full" />
+            </div>
+            <div>
+              <label class="block text-muted mb-1 font-medium">$/Serv</label>
+              <input id="re-cost" type="number" step="0.05" min="0" value="2.75" oninput="updateEditorCostPreview()" class="input-field rounded-lg px-2 py-1.5 w-full" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-muted mb-1 font-medium">Skill Level</label>
+            <select id="re-skill" class="input-field rounded-lg px-3 py-1.5 w-full">
+              <option value="Easy">Easy (Low Skill / Weeknight)</option>
+              <option value="Medium">Medium</option>
+              <option value="Project">Project / Weekend</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-muted mb-1 font-medium">Photo URL <span class="font-normal">(optional)</span></label>
+            <input id="re-image" type="url" class="input-field rounded-lg px-3 py-1.5 w-full" placeholder="https://..." />
+          </div>
+
+          <!-- Ingredients Builder (Placed right above Nutrition so users see live auto-calc!) -->
+          <div class="sm:col-span-2 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="font-semibold text-main">Ingredients <span class="font-normal text-muted">(autocomplete from 20854 catalog &mdash; auto-populates Shopping List)</span></label>
+              <button type="button" onclick="addIngredientRow()" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer font-medium">+ Add Ingredient</button>
+            </div>
+            <div id="re-ingredients-rows" class="space-y-1.5"></div>
+          </div>
+
+          <!-- Live Auto-Calc Bar + Editable Cost & Nutrition Per Serving -->
+          <div class="sm:col-span-2 surface-content rounded-lg p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold text-main">Nutrition &amp; Cost (per serving)</span>
+                <span id="re-total-cost-preview" class="text-xs text-accent font-medium tabular-nums"></span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="flex items-center gap-1 cursor-pointer select-none text-muted">
+                  <input id="re-autocalc-live" type="checkbox" onchange="if(this.checked) applyAutoCalcToEditor()" class="rounded cursor-pointer" />
+                  <span>Auto-update</span>
+                </label>
+                <button type="button" onclick="applyAutoCalcToEditor()" class="btn-primary px-2.5 py-1 rounded-md font-medium cursor-pointer">Auto-Calc from Ingredients</button>
+              </div>
+            </div>
+            <div id="re-autocalc-banner" class="text-xs text-muted tabular-nums"></div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div>
+                <label class="block text-muted mb-1">Calories</label>
+                <input id="re-cal" type="number" min="0" step="5" value="400" class="input-field rounded-lg px-2 py-1 w-full" />
+              </div>
+              <div>
+                <label class="block text-muted mb-1">Protein (g)</label>
+                <input id="re-pro" type="number" min="0" step="1" value="22" class="input-field rounded-lg px-2 py-1 w-full" />
+              </div>
+              <div>
+                <label class="block text-muted mb-1">Carbs (g)</label>
+                <input id="re-carb" type="number" min="0" step="1" value="38" class="input-field rounded-lg px-2 py-1 w-full" />
+              </div>
+              <div>
+                <label class="block text-muted mb-1">Fat (g)</label>
+                <input id="re-fat" type="number" min="0" step="1" value="15" class="input-field rounded-lg px-2 py-1 w-full" />
+              </div>
+              <div>
+                <label class="block text-muted mb-1">Fiber (g)</label>
+                <input id="re-fib" type="number" min="0" step="1" value="4" class="input-field rounded-lg px-2 py-1 w-full" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-muted mb-1 font-medium">Zoe &amp; Clara Note</label>
+            <input id="re-kidnote" type="text" class="input-field rounded-lg px-3 py-1.5 w-full" placeholder="Optional kid-friendly tip..." />
+          </div>
+          <div>
+            <label class="block text-muted mb-1 font-medium">Tags (comma-separated)</label>
+            <input id="re-tags" type="text" class="input-field rounded-lg px-3 py-1.5 w-full" placeholder="Kid-Friendly, Quick" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-muted mb-1 font-medium">Cooking Steps / Notes (one step per line)</label>
+          <textarea id="re-notes" rows="4" class="input-field rounded-lg px-3 py-2 w-full"></textarea>
+        </div>
+
+        <div class="pt-2 border-t border-card flex justify-between items-center">
+          <button type="button" id="re-delete-btn" onclick="deleteCurrentRecipe()" class="hidden text-error hover:underline cursor-pointer">Delete Recipe</button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" onclick="closeModal('modal-recipe-editor')" class="btn-secondary px-3 py-1.5 rounded-lg cursor-pointer">Cancel</button>
+            <button type="submit" class="btn-primary px-4 py-1.5 rounded-lg font-medium cursor-pointer">Save Recipe</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SHARE & SYNC WITH ALEX -->
+  <div id="modal-share" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-share')">
+    <div class="surface-card rounded-xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-card flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-base">Share &amp; Sync with Alexandra</h3>
+          <p class="text-xs text-muted mt-0.5">Send your updated week, school lunches, kitchen inventory &amp; store-split list</p>
+        </div>
+        <button onclick="closeModal('modal-share')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
+      </div>
+      <div class="p-4 space-y-4 overflow-y-auto text-xs">
+        <div class="surface-content rounded-lg p-3.5 space-y-2">
+          <div class="font-semibold text-sm">1. Send Sync Code (Text / iMessage)</div>
+          <p class="text-muted">Copies your full week, per-child school lunches, recipes, inventory, and checkmarks.</p>
+          <div class="flex gap-2">
+            <button onclick="copyShareCode()" class="btn-primary px-3 py-1.5 rounded-lg font-medium cursor-pointer flex-1">Copy Sync Code</button>
+            <button onclick="copyShareLink()" class="btn-secondary px-3 py-1.5 rounded-lg font-medium cursor-pointer">Copy Share Link</button>
+          </div>
+        </div>
+        <div class="surface-content rounded-lg p-3.5 space-y-2">
+          <div class="font-semibold text-sm">2. Load Alex's Sync Code</div>
+          <textarea id="import-code-input" rows="3" placeholder="Paste sync code or share URL here..." class="input-field rounded-lg px-2.5 py-2 w-full font-mono text-xs"></textarea>
+          <button onclick="importShareCode()" class="btn-secondary px-3 py-1.5 rounded-lg font-medium cursor-pointer w-full">Load Plan from Code</button>
+        </div>
+        <div class="surface-content rounded-lg p-3.5 space-y-2">
+          <div class="font-semibold text-sm">3. Save / Load .json File (Shared Google Drive)</div>
+          <div class="flex gap-2">
+            <button onclick="exportJsonFile()" class="btn-secondary px-3 py-1.5 rounded-lg font-medium cursor-pointer flex-1">Download .json Plan</button>
+            <label class="btn-secondary px-3 py-1.5 rounded-lg font-medium cursor-pointer flex-1 text-center">
+              Import .json File
+              <input type="file" accept=".json,application/json" onchange="importJsonFile(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MULTI-STORE FAST-SHOP & CART EXPORT -->
+  <div id="modal-shop-export" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('modal-shop-export')">
+    <div class="surface-card rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-card flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-semibold text-base">Fast-Shop &amp; Store Cart Export (20854)</h3>
+          <p class="text-xs text-muted mt-0.5">Defaults: Giant #106 (Alex in-person), Amazon Fresh / Whole Foods &amp; Costco Delivery &middot; plus TJ's, Wegmans &amp; HT</p>
+        </div>
+        <button onclick="closeModal('modal-shop-export')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
+      </div>
+
+      <!-- Store Selector + Scope Bar -->
+      <div class="p-3.5 border-b border-card surface-content space-y-2.5 text-xs">
+        <div id="se-store-pills" class="flex flex-wrap items-center gap-1.5"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="radio" name="se-scope" id="se-scope-store" value="store" checked onchange="renderShopExportModal()" class="cursor-pointer" />
+              <span>Only items assigned to this store</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input type="radio" name="se-scope" id="se-scope-all" value="all" onchange="renderShopExportModal()" class="cursor-pointer" />
+              <span>Send entire unchecked list here</span>
+            </label>
+          </div>
+          <span id="se-count-label" class="text-muted font-medium tabular-nums"></span>
+        </div>
+      </div>
+
+      <!-- Interactive Fast-Shop Queue -->
+      <div id="se-queue-body" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs"></div>
+
+      <!-- Batch Launcher & Export File Actions -->
+      <div class="p-3.5 border-t border-card surface-content space-y-2.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onclick="openNextStoreBatch(5)" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Opens the next 5 unshopped items directly on this store's website">Open Next 5 in Store &nearr;</button>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="copyAlexGiantDocList(true)" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Copy formatted store-walk checklist for Google Docs on Alex's phone">Copy Google Doc List</button>
+            <button type="button" onclick="downloadStoreCsv()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">CSV</button>
+            <button type="button" onclick="downloadStoreJson()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">Cart JSON</button>
+            <button type="button" onclick="downloadStoreShopSheet()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Standalone clickable HTML checklist for mobile or desktop">Shop Sheet (.html)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE RECIPE FROM KITCHEN INVENTORY OR SHOPPING LIST -->
+  <div id="modal-build-from-items" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('modal-build-from-items')">
+    <div class="surface-card rounded-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-card flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-semibold text-base">Create Recipe from Kitchen Inventory or Shopping List</h3>
+          <p class="text-xs text-muted mt-0.5">Tap ingredients you already have on hand or are buying this week &mdash; we'll pre-fill the Recipe Editor with live 20854 cost &amp; nutrition</p>
+        </div>
+        <button onclick="closeModal('modal-build-from-items')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
+      </div>
+
+      <div class="p-3.5 border-b border-card surface-content flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-1 p-1 rounded-lg surface-subtle font-medium">
+          <button type="button" id="bfi-tab-inventory" onclick="setBuilderSource('inventory')" class="px-3 py-1 rounded-md cursor-pointer tab-active">On-Hand Kitchen</button>
+          <button type="button" id="bfi-tab-shopping" onclick="setBuilderSource('shopping')" class="px-3 py-1 rounded-md cursor-pointer tab-inactive">Current Shopping List</button>
+        </div>
+        <input id="bfi-search" type="text" oninput="renderBuildFromItemsModal()" placeholder="Filter items..." class="input-field rounded-lg px-2.5 py-1 text-xs w-44" />
+      </div>
+
+      <div id="bfi-items-body" class="p-4 space-y-3 overflow-y-auto flex-1 text-xs"></div>
+
+      <div class="p-3.5 border-t border-card surface-content flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="bfi-summary" class="text-muted tabular-nums">Select 2+ ingredients to build a recipe</div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="clearBuilderSelection()" class="btn-secondary px-2.5 py-1.5 rounded-lg cursor-pointer">Clear</button>
+          <button type="button" onclick="launchEditorFromBuilder()" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer">Open in Recipe Editor &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT WHOLE FOODS / GROCERY ORDER TO ON-HAND KITCHEN -->
+  <div id="modal-import-order" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('modal-import-order')">
+    <div class="surface-card rounded-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-card flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-semibold text-base">&#128722; Import Grocery Order (Whole Foods, Amazon Fresh, Giant, Costco)</h3>
+          <p class="text-xs text-muted mt-0.5">Paste your order confirmation or upload a list (.txt / .csv / .html) &mdash; marks everything On Hand so you can populate meals from what you bought and flag any new items needed</p>
+        </div>
+        <button onclick="closeModal('modal-import-order')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
+      </div>
+
+      <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="font-medium text-muted">Store:</label>
+            <select id="io-store" class="input-field rounded-lg px-2.5 py-1 text-xs font-medium cursor-pointer">
+              <option value="Amazon Fresh">Amazon Grocery (Delivery)</option>
+              <option value="Costco">Costco Delivery</option>
+              <option value="Wegmans">Wegmans Pickup</option>
+              <option value="Giant">Giant #106</option>
+              <option value="Whole Foods">Whole Foods Market</option>
+              <option value="Trader Joe's">Trader Joe's</option>
+              <option value="Harris Teeter">Harris Teeter</option>
+            </select>
+            <label class="btn-secondary px-2.5 py-1 rounded-lg font-medium cursor-pointer inline-flex items-center gap-1" title="Upload a .txt, .csv, .tsv, .html, or .json shopping list or order receipt">
+              <span>&#128196; Upload File</span>
+              <input id="io-file-input" type="file" accept=".txt,.csv,.tsv,.html,.htm,.json,.md" onchange="handleOrderFileUpload(event)" class="hidden" />
+            </label>
+          </div>
+          <label class="flex items-center gap-1.5 cursor-pointer select-none text-muted" title="Clears old Fridge &amp; Bread Box perishables first while keeping Pantry &amp; Freezer staples on hand">
+            <input id="io-replace-perishables" type="checkbox" onchange="renderImportOrderPreview()" class="rounded cursor-pointer" />
+            <span>Reset old Fridge perishables first</span>
+          </label>
+        </div>
+
+        <div class="space-y-1">
+          <label for="io-text" class="block font-medium text-main">Paste items from your Amazon Grocery / Whole Foods / Wegmans / Costco order (one per line, comma-separated, or raw receipt copy-paste):</label>
+          <textarea id="io-text" rows="5" oninput="parseAndPreviewOrderInput()" class="input-field rounded-lg px-3 py-2 w-full font-mono text-xs" placeholder="Example:
+365 by Whole Foods Market Organic Boneless Skinless Chicken Breasts, 2 lb - $13.98
+Organic Baby Spinach, 5 oz
+Organic Russet Potatoes, 5 lb bag
+Vital Farms Pasture-Raised Large Eggs, 12 ct
+Shredded Sharp Cheddar Cheese, 8 oz
+Broccoli Crowns, 2 lb
+Whole Milk, 1 gal"></textarea>
+        </div>
+
+        <!-- Live Match & Parsed Items Preview -->
+        <div id="io-preview-wrap" class="space-y-2.5"></div>
+      </div>
+
+      <div class="p-3.5 border-t border-card surface-content flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="io-footer-status" class="text-muted">Paste or upload your grocery list above to preview matches</div>
+        <div class="flex flex-wrap items-center gap-2 ml-auto">
+          <button type="button" onclick="closeModal('modal-import-order')" class="btn-secondary px-3 py-1.5 rounded-lg cursor-pointer">Cancel</button>
+          <button id="io-save-btn" type="button" onclick="applyImportedOrder(false)" class="btn-secondary px-3 py-1.5 rounded-lg font-medium cursor-pointer">Save to Kitchen On-Hand</button>
+          <button id="io-save-fill-btn" type="button" onclick="applyImportedOrder(true)" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer">&#10003; Save &amp; Fill Week from On-Hand</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: WEEKLY SALES & MULTI-STORE PRICE OPTIMIZER -->
+  <div id="modal-weekly-sales" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4" onclick="if(event.target===this) closeModal('modal-weekly-sales')">
+    <div class="surface-card rounded-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-card flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-semibold text-base">&#128293; Weekly Sales &amp; Multi-Store Price Optimizer (20854)</h3>
+          <p class="text-xs text-muted mt-0.5">Default stack: Amazon Grocery (Delivery), Costco (Delivery), Wegmans (Pickup) &amp; Giant #106 (If Needed) &mdash; toggle any store below</p>
+        </div>
+        <button onclick="closeModal('modal-weekly-sales')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
+      </div>
+
+      <!-- Optimizer Controls + Live Preview -->
+      <div class="p-3.5 border-b border-card surface-content space-y-2.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none font-medium" title="Only assigns items to Giant #106 when a Giant ad deal beats your Delivery/Pickup stores by 20%+ — keeps routine items at Wegmans Pickup, Amazon Grocery &amp; Costco Delivery">
+              <input id="opt-giant-only-needed" type="checkbox" onchange="toggleOptimizerOption('giantOnlyIfNeeded')" class="rounded cursor-pointer" />
+              <span>Giant only if needed (&ge;20% deal)</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer select-none text-muted" title="Optionally keep fresh deli &amp; 2-day herbs at Giant instead of Wegmans Pickup">
+              <input id="opt-keep-fresh-giant" type="checkbox" onchange="toggleOptimizerOption('keepFreshAtGiant')" class="rounded cursor-pointer" />
+              <span>Prefer Giant for fresh deli/herbs</span>
+            </label>
+          </div>
+          <button type="button" onclick="optimizeShoppingStores(true)" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer">&#9889; Apply Optimal Split</button>
+        </div>
+        <div id="ws-enabled-stores" class="flex flex-wrap items-center gap-1.5"></div>
+        <div id="ws-preview-banner" class="surface-card rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2"></div>
+      </div>
+
+      <!-- Filter + Add Custom Deal -->
+      <div class="px-4 pt-3 pb-2 border-b border-card flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="ws-store-tabs" class="flex flex-wrap items-center gap-1.5"></div>
+        <button type="button" onclick="toggleWeeklySalesImportBox()" class="text-accent hover:underline cursor-pointer">Paste Weekly Deals JSON &darr;</button>
+      </div>
+
+      <!-- Collapsible JSON Importer -->
+      <div id="ws-import-box" class="hidden px-4 py-2.5 border-b border-card surface-content space-y-2 text-xs">
+        <div class="text-muted">Paste a weekly sales JSON array (for Amazon Grocery, Costco, Wegmans, Giant, Whole Foods, Trader Joe's, or Harris Teeter):</div>
+        <textarea id="ws-import-json" rows="3" placeholder='[{"store":"Wegmans","item":"strawberries","salePrice":2.49,"regularPrice":4.59,"unit":"lb","validThru":"This Week","note":"Weekly Ad"}]' class="input-field rounded-lg p-2 w-full font-mono text-[11px]"></textarea>
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="resetDefaultWeeklySales()" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer">Reset Default Deals</button>
+          <button type="button" onclick="importWeeklySalesJson()" class="btn-primary px-3 py-1 rounded-md font-medium cursor-pointer">Load Deals JSON</button>
+        </div>
+      </div>
+
+      <!-- Active Weekly Deals List -->
+      <div id="ws-deals-body" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs"></div>
+
+      <!-- Quick Add Single Sale -->
+      <form onsubmit="addWeeklySale(event)" class="p-3.5 border-t border-card surface-content flex flex-wrap items-center gap-1.5 text-xs">
+        <select id="ws-new-store" class="input-field rounded-md px-2 py-1.5">
+          <option value="Amazon Fresh">Amazon Grocery (Delivery)</option>
+          <option value="Costco">Costco Delivery</option>
+          <option value="Wegmans">Wegmans Pickup</option>
+          <option value="Giant">Giant #106 (If Needed)</option>
+          <option value="Whole Foods">Whole Foods (Delivery)</option>
+          <option value="Trader Joe's">Trader Joe's</option>
+          <option value="Harris Teeter">Harris Teeter</option>
+        </select>
+        <input id="ws-new-item" type="text" required placeholder="Ingredient (e.g., blueberries)" list="dl-ingredients" class="input-field rounded-md px-2.5 py-1.5 flex-1 min-w-[140px]" />
+        <input id="ws-new-price" type="number" step="0.01" min="0.1" required placeholder="Sale $" class="input-field rounded-md px-2 py-1.5 w-20" />
+        <input id="ws-new-unit" type="text" value="lb" placeholder="unit" class="input-field rounded-md px-2 py-1.5 w-16" />
+        <input id="ws-new-note" type="text" placeholder="Note (e.g. Digital coupon)" class="input-field rounded-md px-2 py-1.5 w-32 hidden sm:block" />
+        <button type="submit" class="btn-primary px-3 py-1.5 rounded-md font-medium cursor-pointer">+ Add Deal</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Searchable Meal Combobox Popover -->
+  <div id="meal-combo-popover"
+       onmousedown="event.preventDefault()"
+       role="listbox"
+       class="no-print hidden fixed z-40 meal-combo-popover rounded-xl overflow-hidden flex flex-col text-xs"
+       style="max-height: 360px;">
+  </div>

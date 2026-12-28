@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baatz Family Meal Planner &amp; Auto Shopping List (20854)</title>
+  <meta name="description" content="Collaborative weekly Breakfast/Lunch/Dinner planner, Mon-Fri per-child school lunchbox planner for Zoe and Clara, 20854 Giant #106 & Whole Foods live cost/nutrition catalog, kitchen inventory, and store-split shopping list." />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('baatz_meal_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = saved || (prefersDark ? 'dark' : 'light');
+      } catch (e) {}
+    })();
+  </script>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+<!-- @include:styles -->
+  </style>
+</head>
+<body class="min-h-screen text-sm">
+
+  <!-- Shared Datalists -->
+  <datalist id="dl-lunch-mains"></datalist>
+  <datalist id="dl-lunch-fruits"></datalist>
+  <datalist id="dl-lunch-crunch"></datalist>
+  <datalist id="dl-lunch-extras"></datalist>
+  <datalist id="dl-ingredients"></datalist>
+
+<!-- @include:header -->
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-5 pb-16 lg:pb-8">
+
+<!-- @include:views -->
+
+  </main>
+
+  <!-- Mobile Quick-Jump Floating Pill to Shopping List -->
+  <button id="mobile-shop-fab" type="button" onclick="setView('shopping'); window.scrollTo({ top: 0, behavior: 'smooth' });" class="no-print lg:hidden fixed bottom-4 left-4 z-30 btn-primary px-3.5 py-2 rounded-full text-xs font-medium shadow-lg flex items-center gap-1.5 cursor-pointer">
+    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17"/>
+    </svg>
+    <span id="mobile-shop-fab-text">Shopping List</span>
+  </button>
+
+<!-- @include:modals -->
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- Food Blog Recipe Database (3,300+ structured recipes from top food bloggers) -->
+  <script src="recipes_db.js"></script>
+
+  <script>
+<!-- @include:scripts -->
+  </script>
+</body>
+</html>

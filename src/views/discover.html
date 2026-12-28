@@ -1,0 +1,111 @@
+    <!-- VIEW 3B: DISCOVER FOOD BLOG RECIPE DATABASE -->
+    <section id="view-discover" class="hidden space-y-4">
+      <div class="surface-card rounded-xl p-4 sm:p-5 space-y-3.5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="font-semibold text-base">&#127760; Discover Top Food Blog Recipes</h2>
+              <span id="disc-match-badge" class="badge-accent text-xs px-2 py-0.5 rounded-full font-medium tabular-nums"></span>
+            </div>
+            <p class="text-xs text-muted mt-0.5">Search thousands of structured recipes from top food bloggers by skill level, prep/cook time, food type, cuisine &amp; rating &mdash; click any recipe for 20854 cost, instant scheduling, or the original blog post.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" onclick="pickRandomDiscoverRecipe()" class="btn-primary px-3 py-1.5 rounded-lg font-medium cursor-pointer" title="Pick a random recipe matching your active filters">&#127922; Surprise Me</button>
+            <button id="disc-reset-btn" type="button" onclick="resetDiscoverFilters()" class="hidden btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">Reset Filters</button>
+            <label class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Load a custom recipes_db.json database file">
+              Load DB (.json)
+              <input type="file" accept=".json" onchange="loadBlogDbJsonFile(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Quick Mode Presets (Weekday Easy vs Weekend Project) -->
+        <div id="disc-preset-pills" class="flex flex-wrap items-center gap-1.5 text-xs">
+          <span class="text-muted font-medium mr-0.5">Quick presets:</span>
+          <button type="button" data-preset="weekday-dinner" onclick="applyDiscoverPreset('weekday-dinner')" class="px-2.5 py-1 rounded-full cursor-pointer pill-inactive font-medium">&#9889; Weekday Dinner (Easy/Med &middot; &le;45m)</button>
+          <button type="button" data-preset="fast-easy" onclick="applyDiscoverPreset('fast-easy')" class="px-2.5 py-1 rounded-full cursor-pointer pill-inactive font-medium">&#127859; Super Quick (Easy &middot; &le;30m)</button>
+          <button type="button" data-preset="weekend-project" onclick="applyDiscoverPreset('weekend-project')" class="px-2.5 py-1 rounded-full cursor-pointer pill-inactive font-medium">&#127863; Weekend Project (Longer / Elevated)</button>
+          <button type="button" data-preset="kid-weeknight" onclick="applyDiscoverPreset('kid-weeknight')" class="px-2.5 py-1 rounded-full cursor-pointer pill-inactive font-medium">&#128118; Kid-Friendly Weeknight (&le;45m)</button>
+        </div>
+
+        <!-- Row 1: Search + Core Dropdown Filters -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 text-xs">
+          <input id="disc-search" type="text" oninput="onDiscoverSearchInput()" placeholder="Search dish, ingredient (e.g., salmon, gnocchi, slow cooker), or blogger..." class="input-field rounded-lg px-3 py-1.5 sm:col-span-2 lg:col-span-4" />
+          <select id="disc-meal" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer lg:col-span-2" title="Filter by meal type">
+            <option value="ALL">All Meals</option>
+            <option value="Dinner">Dinner</option>
+            <option value="Lunch">Lunch</option>
+            <option value="Breakfast">Breakfast</option>
+            <option value="Snack">Snacks</option>
+            <option value="Baking &amp; Dessert">Baking &amp; Dessert</option>
+            <option value="Side">Sides</option>
+            <option value="Sauces &amp; Basics">Sauces &amp; Basics</option>
+          </select>
+          <select id="disc-total-time" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer lg:col-span-2" title="Filter by total prep + cook time">
+            <option value="ALL">Any Total Time</option>
+            <option value="15">&le; 15 min total</option>
+            <option value="20">&le; 20 min total</option>
+            <option value="30">&le; 30 min total</option>
+            <option value="45">&le; 45 min total</option>
+            <option value="60">&le; 60 min total</option>
+            <option value="46">45+ min (Weekend / Slow)</option>
+            <option value="61">60+ min (Longer / Cozy)</option>
+          </select>
+          <select id="disc-prep-time" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer lg:col-span-2" title="Filter by active prep time">
+            <option value="ALL">Any Prep Time</option>
+            <option value="10">&le; 10 min prep</option>
+            <option value="15">&le; 15 min prep</option>
+            <option value="20">&le; 20 min prep</option>
+            <option value="30">&le; 30 min prep</option>
+            <option value="31">30+ min prep (Weekend)</option>
+          </select>
+          <select id="disc-sort" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer lg:col-span-2" title="Sort recipes">
+            <option value="popular">Sort: Top Rated</option>
+            <option value="reviews">Sort: Most Reviewed</option>
+            <option value="time-asc">Sort: Fastest Total</option>
+            <option value="prep-asc">Sort: Shortest Prep</option>
+            <option value="cost-asc">Sort: Lowest Cost</option>
+            <option value="onhand-desc">Sort: Most On Hand</option>
+            <option value="name">Sort: A &ndash; Z</option>
+          </select>
+        </div>
+
+        <!-- Row 2: Skill Level, Blogger, Cuisine & Quick Toggles -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select id="disc-skill" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer font-medium" title="Filter by cooking skill level">
+            <option value="ALL">Any Skill Level</option>
+            <option value="Easy">Easy (Low Skill)</option>
+            <option value="EasyMed">Easy &amp; Medium (Weeknight)</option>
+            <option value="Medium">Medium</option>
+            <option value="Project">Project / Weekend</option>
+          </select>
+          <select id="disc-blog" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer" title="Filter by food blogger">
+            <option value="ALL">All Top Bloggers</option>
+          </select>
+          <select id="disc-cuisine" onchange="onDiscoverFilterChange()" class="input-field rounded-lg px-2.5 py-1.5 cursor-pointer" title="Filter by cuisine">
+            <option value="ALL">All Cuisines</option>
+            <option value="American">American</option>
+            <option value="Italian">Italian</option>
+            <option value="Mexican">Mexican / Tex-Mex</option>
+            <option value="Asian">Asian</option>
+            <option value="Mediterranean">Mediterranean</option>
+            <option value="Indian">Indian</option>
+            <option value="French">French</option>
+          </select>
+          <label class="surface-content rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="disc-top-rated" type="checkbox" onchange="onDiscoverFilterChange()" class="rounded cursor-pointer" />
+            <span>&#9733; 4.8+ Rated</span>
+          </label>
+          <label class="surface-content rounded-lg px-2.5 py-1.5 flex items-center gap-1.5 cursor-pointer select-none">
+            <input id="disc-onhand-only" type="checkbox" onchange="onDiscoverFilterChange()" class="rounded cursor-pointer" />
+            <span>&#10003; Mostly On Hand</span>
+          </label>
+        </div>
+
+        <!-- Row 3: Food Type & Cooking Style Chips -->
+        <div id="disc-foodtype-pills" class="flex flex-wrap gap-1.5 text-xs"></div>
+      </div>
+
+      <div id="discover-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div id="discover-pagination" class="flex justify-center pt-1"></div>
+    </section>
