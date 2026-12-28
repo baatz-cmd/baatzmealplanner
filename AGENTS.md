@@ -4,10 +4,9 @@ description: Core build, low-compute modular editing, append-only ledger, and de
 
 # Baatz Family Meal Planner — Workspace Rules
 
-## Low-Compute Modular Editing
-- Read `docs/ARCHITECTURE.md` first to locate the exact target module under `src/`.
-- **Never** hand-edit compiled `index.html` or scan `recipes_db.js` / `recipes_db.json` (14 MB) unless specifically updating the Discover recipe dataset.
-- Edit only the relevant small file(s) under `src/styles/`, `src/views/`, `src/data/`, or `src/js/`, then run `npm run build` (`node scripts/build.js`) to regenerate `dist/index.html`, `dist/recipes_db.js`, and root `index.html`.
+## Compute-Efficient Modular Editing (Never Cut Corners)
+- **Optimize compute, never skip thoroughness:** Start by reading `docs/ARCHITECTURE.md` to jump directly to the target module(s) under `src/`—avoiding wasteful scans of compiled `index.html` or `recipes_db.js` / `recipes_db.json` (14 MB)—but always inspect any connected modules, state migrations, or callers needed to ensure nothing is missed.
+- **Never** hand-edit compiled `index.html`; edit source modules under `src/styles/`, `src/views/`, `src/data/`, or `src/js/`, then run `npm run build` (`node scripts/build.js`) to regenerate `dist/index.html`, `dist/recipes_db.js`, and root `index.html`.
 - Place scoped feature planning notes under `docs/iterations/YYYY-MM-<short-name>/`.
 
 ## Strictly Append-Only Data & Ledger Guardrails
