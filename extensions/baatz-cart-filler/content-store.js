@@ -96,116 +96,255 @@
     });
   }
 
-  function isVisible(el) {
+  function queryAllDeep(root, selector, out = []) {
+    if (!root || !root.querySelectorAll) return out;
+    try {
+      const found = root.querySelectorAll(selector);
+      for (const el of found) out.push(el);
+    } catch (_) {}
+    try {
+      const all = root.querySelectorAll('*');
+      for (const el of all) {
+        if (el.shadowRoot) queryAllDeep(el.shadowRoot, selector, out);
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function isVisible(el, allowTransparentOverlay = false) {
     if (!el) return false;
     const style = window.getComputedStyle(el);
-    if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (style.opacity === '0') {
+      if (!allowTransparentOverlay) return false;
+      // Amazon's .a-button-input overlays a visible .a-button-inner/.a-button span with opacity:0
+      const wrap = el.closest('.a-button, .a-button-inner, label, button');
+      if (!wrap) return false;
+      const ws = window.getComputedStyle(wrap);
+      if (ws.display === 'none' || ws.visibility === 'hidden' || ws.opacity === '0') return false;
+      const wr = wrap.getBoundingClientRect();
+      return wr.width > 8 && wr.height > 8;
+    }
     const rect = el.getBoundingClientRect();
     return rect.width > 8 && rect.height > 8;
   }
 
   function isAuthOrGatePage(storeId) {
     const url = location.href.toLowerCase();
-    const text = (document.body?.innerText || '').slice(0, 3500);
+    const text = (document.body?.innerText || '').slice(0, 4500);
+    const textLow = text.toLowerCase();
     if (/\/(ap\/signin|signin|login|auth|captcha|errors\/validatecaptcha)/i.test(url)) return true;
-    if (/enter the characters you see below|type the characters you see in this image|verify you are human|are you a robot/i.test(text)) return true;
+    if (storeId === 'Costco' && /sameday\.costco\.com\/\?next=/i.test(url)) return true;
+    if (/enter the characters you see below|type the characters you see in this image|verify you are human|are you a robot|slide right to secure your access|sign in via costco\.com|amazon fresh is not available for this location/i.test(text)) return true;
+    if (document.querySelector('iframe[title*="DataDome" i], iframe[src*="captcha-delivery.com" i]')) return true;
     const cfg = window.BAATZ_STORES?.SUPPORTED_STORES?.[storeId];
-    if (cfg && cfg.loginHints && cfg.loginHints.some(h => url.includes(h.toLowerCase()))) return true;
+    if (cfg && cfg.loginHints && cfg.loginHints.some(h => {
+      const hLow = h.toLowerCase();
+      return hLow.startsWith('/') || hLow.startsWith('?') ? url.includes(hLow) : (url.includes(hLow) || textLow.includes(hLow));
+    })) return true;
     return false;
   }
 
-  function findAddButtonInCard(card, storeId) {
-    const buttons = Array.from(card.querySelectorAll('button, input[type="submit"], a[role="button"]')).filter(isVisible);
-    const forbidden = /\b(checkout|place order|buy now|subscribe|save for later|remove|delete|list|registry|wishlist)\b/i;
+  const FORBIDDEN_BTN_RE = /\b(checkout|place order|buy now|subscribe|save for later|remove|delete|decrease|decrement|minus|subtract|wish ?list|registry|save to list|create list|favorites?|saved items)\b/i;
 
-    // 1. Store-specific strong selectors first
-    if (storeId === 'Amazon Fresh') {
-      const amzBtn = buttons.find(b =>
-        !b.disabled &&
-        (/add to cart|add to fresh/i.test(b.getAttribute('aria-label') || '') ||
-         /submit\.addToCart/i.test(b.getAttribute('name') || '') ||
-         /^add to (fresh )?cart$/i.test((b.innerText || b.value || '').trim()))
-      );
-      if (amzBtn) return amzBtn;
+  function classifyAddButton(b, storeId) {
+    if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return null;
+    const isAmzInput = storeId === 'Amazon Fresh' && (b.tagName === 'INPUT' || b.classList.contains('a-button-input'));
+    if (!isVisible(b, isAmzInput)) return null;
+
+    const rawTxt = (b.innerText || b.value || '').replace(/\s+/g, ' ').trim();
+    const wrapTxt = isAmzInput ? (b.closest('.a-button')?.innerText || '').replace(/\s+/g, ' ').trim() : '';
+    const txt = rawTxt || wrapTxt;
+    const aria = (b.getAttribute('aria-label') || b.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+    const testId = (b.getAttribute('data-testid') || b.getAttribute('data-test') || b.getAttribute('data-qa') || '').toLowerCase();
+    const nameAttr = (b.getAttribute('name') || '').toLowerCase();
+    const combined = `${txt} ${aria}`;
+
+    if (txt === '-' || txt === '−' || FORBIDDEN_BTN_RE.test(combined)) return null;
+
+    // 1. Wegmans live storefront (www.wegmans.com/shop/search): icon-only button.default-add-button
+    if (storeId === 'Wegmans') {
+      const isWegAdd =
+        b.classList.contains('default-add-button') ||
+        Boolean(b.closest('.component--add-to-cart-mini-form')) ||
+        /^add\s+\d+\s*/i.test(aria) ||
+        /\badd\b.*\b(cart|bag|order)\b/i.test(aria) ||
+        /^(\+\s*)?add(\s+to\s+cart)?$/i.test(txt);
+      if (isWegAdd) {
+        return { btn: b, wegmansListMode: /\bto list\s*$/i.test(aria) };
+      }
     }
 
-    // 2. General resilient Add-to-Cart matcher across Costco Same-Day, Wegmans Pickup, Giant, Amazon
-    for (const b of buttons) {
-      if (b.disabled || b.getAttribute('aria-disabled') === 'true') continue;
-      const txt = (b.innerText || b.value || '').replace(/\s+/g, ' ').trim();
-      const aria = (b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
-      const testId = (b.getAttribute('data-testid') || b.getAttribute('data-test') || '').toLowerCase();
-      const combined = `${txt} ${aria}`;
-      if (forbidden.test(combined)) continue;
+    // 2. Amazon Grocery / Fresh (handles both <button> and opacity:0 <input class="a-button-input">)
+    if (storeId === 'Amazon Fresh') {
+      if (
+        nameAttr.includes('submit.addtocart') ||
+        /add to (fresh )?cart/i.test(aria) ||
+        /^add to (fresh )?cart$/i.test(txt) ||
+        testId.includes('add-to-cart') ||
+        (b.getAttribute('data-csa-c-action') || '').toLowerCase().includes('add')
+      ) {
+        return { btn: b, wegmansListMode: false };
+      }
+    }
 
-      if (/^(\+\s*)?add(\s+to\s+(fresh\s+)?cart)?$/i.test(txt)) return b;
-      if (/\badd\b.*\bcart\b/i.test(aria) || /^add\s+\d*\s*/i.test(aria)) return b;
-      if (testId.includes('add-to-cart') || testId === 'add-button' || testId.includes('atc')) return b;
+    // 3. Costco Same-Day (sameday.costco.com): button with text "Add" and aria-label "Add 1 ct ..."
+    if (storeId === 'Costco') {
+      if (/^add\s+\d+/i.test(aria) || /^(\+\s*)?add(\s+to\s+cart)?$/i.test(txt)) {
+        return { btn: b, wegmansListMode: false };
+      }
+    }
+
+    // 4. General resilient Add-to-Cart matcher (Giant #106 & fallback for all 4 stores)
+    if (
+      /^(\+\s*)?add(\s+to\s+(fresh\s+)?cart)?$/i.test(txt) ||
+      /\badd\b.*\bcart\b/i.test(aria) ||
+      /^add\s+\d*\s*/i.test(aria) ||
+      testId.includes('add-to-cart') ||
+      testId === 'add-button' ||
+      testId.includes('add_to_cart') ||
+      testId.includes('atc')
+    ) {
+      return { btn: b, wegmansListMode: false };
     }
     return null;
+  }
+
+  function findAddButtonInCard(card, storeId) {
+    const buttons = queryAllDeep(card, 'button, input[type="submit"], input.a-button-input, a[role="button"], [role="button"]');
+    for (const b of buttons) {
+      const hit = classifyAddButton(b, storeId);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function extractTitleFromCard(el, storeId) {
+    if (storeId === 'Amazon Fresh') {
+      const t = (el.querySelector('h2 span')?.innerText || el.querySelector('h2')?.innerText || el.querySelector('[data-cy="title-recipe"]')?.innerText || '').replace(/\s+/g, ' ').trim();
+      if (t) return t;
+    }
+    if (storeId === 'Wegmans') {
+      const t = (el.querySelector('h3[data-testid="-baseHeading"], h3.global--card-title, h3, [class*="product-name"]')?.innerText || '').replace(/\s+/g, ' ').trim();
+      if (t) return t;
+    }
+    const titleEl = el.querySelector(
+      'h2, h3, h4, [data-testid*="title"], [data-testid*="name"], [data-qa*="title"], [data-qa*="name"], [class*="product-name"], [class*="product-title"], [class*="item-name"], [class*="card-title"], a[href*="/product"], a[href*="/products/"], a[href*="/dp/"]'
+    );
+    let title = (titleEl?.innerText || '').replace(/\s+/g, ' ').trim();
+    if (!title) {
+      const lines = (el.innerText || '')
+        .split('\n')
+        .map(s => s.trim())
+        .filter(s => s.length >= 4 && !/^\$[\d.]+/.test(s) && !/^(\+\s*)?add\b/i.test(s) && !/^(sponsored|sale|save|out of stock)$/i.test(s));
+      title = lines[0] || '';
+    }
+    return title;
+  }
+
+  function buildCandidateFromCard(el, storeId, index, preMatchedAdd = null) {
+    if (!isVisible(el)) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.height > 780 || rect.width > 980 || rect.width < 90 || rect.height < 60) return null;
+
+    const addHit = preMatchedAdd || findAddButtonInCard(el, storeId);
+    if (!addHit) return null;
+
+    const title = extractTitleFromCard(el, storeId);
+    if (!title || title.length < 3) return null;
+
+    const cardText = (el.innerText || '').replace(/\s+/g, ' ').trim();
+    const priceMatch = cardText.match(/\$\d+(?:\.\d{2})?/);
+    const isSponsored = el.classList.contains('AdHolder') || /\bsponsored\b/i.test(cardText.slice(0, 140));
+
+    return {
+      el,
+      addBtn: addHit.btn,
+      wegmansListMode: Boolean(addHit.wegmansListMode),
+      title,
+      price: priceMatch ? priceMatch[0] : '',
+      cardText,
+      isSponsored,
+      index
+    };
+  }
+
+  function getParentCrossingShadow(el) {
+    if (!el) return null;
+    if (el.parentElement) return el.parentElement;
+    const root = el.getRootNode && el.getRootNode();
+    return root && root.host ? root.host : null;
   }
 
   function extractCardsForStore(storeId) {
     let nodes = [];
     if (storeId === 'Amazon Fresh') {
-      nodes = Array.from(document.querySelectorAll('[data-component-type="s-search-result"]'));
+      nodes = Array.from(document.querySelectorAll('[data-component-type="s-search-result"], div[data-asin]:not([data-asin=""])'));
     } else if (storeId === 'Costco') {
-      nodes = Array.from(document.querySelectorAll('[data-testid="item-card"], [data-testid*="product-card"], li[class*="ItemCard"], div[role="group"]'));
+      const allGroups = Array.from(document.querySelectorAll('div[role="group"], [data-testid="item-card"], [data-testid*="product-card"], li[class*="ItemCard"]'));
+      // Prefer results below the "Results for ..." heading so top promo carousels don't crowd out search results
+      const resultsHeading = Array.from(document.querySelectorAll('h1, h2, h3')).find(h => /results for/i.test(h.innerText || ''));
+      if (resultsHeading) {
+        const after = allGroups.filter(g => Boolean(resultsHeading.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING));
+        const before = allGroups.filter(g => !after.includes(g));
+        nodes = [...after, ...before];
+      } else {
+        nodes = allGroups;
+      }
     } else if (storeId === 'Wegmans') {
-      nodes = Array.from(document.querySelectorAll('[data-testid*="product-card"], [data-test*="product"], .product-card, article, li'));
+      nodes = Array.from(document.querySelectorAll('div.component--product-tile, ul.product-grid > li, [data-testid*="product-card"], [data-test*="product"], .product-card, article'));
     } else if (storeId === 'Giant') {
-      nodes = Array.from(document.querySelectorAll('[data-testid*="product-tile"], [data-testid*="product-card"], [class*="product-tile"], [class*="product-card"], .product-grid-cell, article'));
+      nodes = queryAllDeep(document, '[data-qa*="product-tile"], [data-testid*="product-tile"], [data-testid*="product-card"], [class*="product-tile"], [class*="product-card"], .product-grid-cell, article');
     }
 
-    // Filter down to real visible product cards that have an Add button & a title
     const seen = new Set();
     const candidates = [];
 
     for (const el of nodes) {
-      if (!isVisible(el) || seen.has(el)) continue;
-      // Avoid giant outer containers that hold multiple product cards
-      const rect = el.getBoundingClientRect();
-      if (rect.height > 760 || rect.width > 980) continue;
+      if (seen.has(el)) continue;
+      const cand = buildCandidateFromCard(el, storeId, candidates.length);
+      if (!cand) continue;
+      seen.add(el);
+      candidates.push(cand);
+      if (candidates.length >= 48) break;
+    }
 
-      const addBtn = findAddButtonInCard(el, storeId);
-      if (!addBtn) continue;
-
-      let title = '';
-      if (storeId === 'Amazon Fresh') {
-        title = (el.querySelector('h2 span')?.innerText || el.querySelector('h2')?.innerText || '').trim();
-      } else {
-        const titleEl = el.querySelector(
-          'h2, h3, h4, [data-testid*="title"], [data-testid*="name"], [class*="product-name"], [class*="product-title"], [class*="item-name"], a[href*="/product"], a[href*="/products/"]'
-        );
-        title = (titleEl?.innerText || '').replace(/\s+/g, ' ').trim();
-        if (!title) {
-          // Fallback: first non-price text line inside card
-          const lines = (el.innerText || '').split('\n').map(s => s.trim()).filter(s => s.length >= 4 && !/^\$[\d.]+/.test(s) && !/^add/i.test(s));
-          title = lines[0] || '';
+    // Universal Button-First Fallback: if store-specific card selectors miss (e.g. site redesign or Shadow DOM),
+    // find all Add-to-Cart buttons and walk up to their enclosing product card container.
+    if (candidates.length === 0) {
+      const allBtns = queryAllDeep(document, 'button, input[type="submit"], input.a-button-input, [role="button"]');
+      for (const b of allBtns) {
+        const hit = classifyAddButton(b, storeId);
+        if (!hit) continue;
+        let cur = getParentCrossingShadow(b);
+        let chosenCard = null;
+        for (let depth = 0; cur && depth < 8; depth++) {
+          const rect = cur.getBoundingClientRect ? cur.getBoundingClientRect() : null;
+          if (rect && rect.width >= 110 && rect.width <= 960 && rect.height >= 70 && rect.height <= 760) {
+            const title = extractTitleFromCard(cur, storeId);
+            if (title && title.length >= 3) {
+              chosenCard = cur;
+              // Prefer the first container that looks like a full tile (>= 160px tall or has price)
+              if (rect.height >= 150 || /\$\d/.test(cur.innerText || '')) break;
+            }
+          }
+          cur = getParentCrossingShadow(cur);
+        }
+        if (chosenCard && !seen.has(chosenCard)) {
+          const cand = buildCandidateFromCard(chosenCard, storeId, candidates.length, hit);
+          if (cand) {
+            seen.add(chosenCard);
+            candidates.push(cand);
+            if (candidates.length >= 48) break;
+          }
         }
       }
-      if (!title || title.length < 3) continue;
-
-      const cardText = (el.innerText || '').replace(/\s+/g, ' ').trim();
-      const priceMatch = cardText.match(/\$\d+(?:\.\d{2})?/);
-      const isSponsored = el.classList.contains('AdHolder') || /\bsponsored\b/i.test(cardText.slice(0, 120));
-
-      seen.add(el);
-      candidates.push({
-        el,
-        addBtn,
-        title,
-        price: priceMatch ? priceMatch[0] : '',
-        cardText,
-        isSponsored,
-        index: candidates.length
-      });
-      if (candidates.length >= 24) break;
     }
+
     return candidates;
   }
 
-  async function waitForCards(storeId, timeoutMs = 9000) {
+  async function waitForCards(storeId, timeoutMs = 12000) {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
       if (isAuthOrGatePage(storeId)) return { authRequired: true, cards: [] };
@@ -233,16 +372,16 @@
       statusTone: 'info'
     });
 
-    const { authRequired, cards } = await waitForCards(storeId, 9000);
+    const { authRequired, cards } = await waitForCards(storeId, 12000);
 
     if (authRequired) {
       renderHud({
         storeLabel, index, total, item, quantity, brandHint,
-        statusText: 'Sign-in or verification required — complete in this tab, then click Resume in popup',
+        statusText: 'Sign-in, location, or verification required — complete in this tab, then click Resume in popup',
         statusTone: 'warn',
         showManualControls: true
       });
-      return { status: 'auth_required', reason: 'Store sign-in or verification page detected' };
+      return { status: 'auth_required', reason: 'Store sign-in, location, or verification page detected' };
     }
 
     if (!cards.length) {
@@ -253,6 +392,17 @@
         showManualControls: true
       });
       return { status: 'not_found', reason: 'No matching in-stock product cards found on search page' };
+    }
+
+    // Wegmans safety check: if site is set to "In Store", buttons say "... to list" instead of Pickup Cart
+    if (storeId === 'Wegmans' && cards.every(c => c.wegmansListMode)) {
+      renderHud({
+        storeLabel, index, total, item, quantity, brandHint,
+        statusText: 'Wegmans is set to "In Store" (adds to List, not Cart). Switch top bar to Curbside Pickup, then click Resume!',
+        statusTone: 'warn',
+        showManualControls: true
+      });
+      return { status: 'auth_required', reason: 'Wegmans is in "In Store" mode — switch to Curbside Pickup then click Resume' };
     }
 
     const scored = cards.map(c => ({

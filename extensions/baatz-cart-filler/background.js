@@ -93,19 +93,33 @@ function findNextPendingIndex(list, startFrom = 0) {
   return -1;
 }
 
-function waitForTabComplete(tabId, timeoutMs = 20000) {
+function waitForTabComplete(tabId, timeoutMs = 18000) {
   return new Promise(resolve => {
     let done = false;
+    let sawLoading = false;
     const finish = () => {
       if (done) return;
       done = true;
       chrome.tabs.onUpdated.removeListener(onUpdated);
-      resolve();
+      // Small settle delay so React/Next.js SPA storefronts start mounting results
+      setTimeout(resolve, 650);
     };
     const onUpdated = (id, info) => {
-      if (id === tabId && info.status === 'complete') finish();
+      if (id !== tabId) return;
+      if (info.status === 'loading') sawLoading = true;
+      if (info.status === 'complete') finish();
     };
     chrome.tabs.onUpdated.addListener(onUpdated);
+    // Guard against fast cached loads that already completed before listener attached
+    setTimeout(async () => {
+      if (done || sawLoading) return;
+      try {
+        const t = await chrome.tabs.get(tabId);
+        if (t && t.status === 'complete') finish();
+      } catch (_) {
+        finish();
+      }
+    }, 1200);
     setTimeout(finish, timeoutMs);
   });
 }

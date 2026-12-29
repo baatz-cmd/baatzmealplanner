@@ -3,7 +3,7 @@
 Semi-automatic grocery cart filler for **Brendon & Alex** across your 4 primary Potomac (`20854`) stores:
 - **Amazon Grocery Delivery** (`amazon.com` Fresh)
 - **Costco Delivery** (`sameday.costco.com`)
-- **Wegmans Pickup** (`shop.wegmans.com`)
+- **Wegmans Pickup** (`www.wegmans.com/shop` — make sure top bar is set to **Curbside Pickup**, not "In Store")
 - **Giant #106** (`giantfood.com`)
 
 **Safety guarantees:**

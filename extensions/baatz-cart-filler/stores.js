@@ -29,7 +29,7 @@
       hostMatch: ['sameday.costco.com'],
       searchUrl: q => `https://sameday.costco.com/store/costco/s?k=${encodeURIComponent(q)}`,
       cartUrl: 'https://sameday.costco.com/store/costco/storefront',
-      loginHints: ['/login', 'Sign in to Costco', 'Enter your Costco membership']
+      loginHints: ['/login', '?next=', 'Sign in via Costco.com', 'Sign in to Costco', 'Enter your Costco membership']
     },
     'Wegmans': {
       id: 'Wegmans',
@@ -37,10 +37,10 @@
       short: 'Wegmans',
       mode: 'Pickup',
       color: '#7c2d12',
-      hostMatch: ['shop.wegmans.com', 'wegmans.com'],
-      searchUrl: q => `https://shop.wegmans.com/search?search_term=${encodeURIComponent(q)}`,
-      cartUrl: 'https://shop.wegmans.com/cart',
-      loginHints: ['/login', 'Sign in to your Wegmans']
+      hostMatch: ['www.wegmans.com', 'shop.wegmans.com', 'wegmans.com'],
+      searchUrl: q => `https://www.wegmans.com/shop/search?query=${encodeURIComponent(q)}`,
+      cartUrl: 'https://www.wegmans.com/shop/cart',
+      loginHints: ['/login', '/signin', 'Sign in to your Wegmans']
     },
     'Giant': {
       id: 'Giant',
@@ -51,7 +51,7 @@
       hostMatch: ['giantfood.com'],
       searchUrl: q => `https://giantfood.com/product-search/${encodeURIComponent(q)}`,
       cartUrl: 'https://giantfood.com/cart',
-      loginHints: ['/login', 'Sign in to Giant', 'Sign In to Your Account']
+      loginHints: ['/login', 'Sign in to Giant', 'Sign In to Your Account', 'Slide right to secure your access']
     }
   };
 
