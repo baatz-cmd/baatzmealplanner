@@ -441,7 +441,7 @@
   }
 
   async function processItem(msg) {
-    const { storeId, storeLabel, index, total, item, quantity, brandHint, mode, searchQuery = '' } = msg;
+    const { storeId, storeLabel, index, total, item, quantity, brandHint, mode, searchQuery = '', autoContinue = false } = msg;
     const activeQuery = searchQuery || window.BAATZ_STORES.cleanSearchQuery(item, brandHint, storeId);
 
     renderHud({
@@ -465,9 +465,11 @@
     if (!cards.length) {
       renderHud({
         storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
-        statusText: '0 addable products found — try simpler words below, or add manually & click ✓ Added — Next →',
+        statusText: autoContinue
+          ? '0 addable products found — flagging for review & continuing...'
+          : '0 addable products found — try simpler words below, or add manually & click ✓ Added — Next →',
         statusTone: 'warn',
-        showManualControls: true,
+        showManualControls: !autoContinue,
         showDebugButton: true
       });
       return { status: 'not_found', cardsCount: 0, reason: `No addable products found for "${activeQuery}"` };
@@ -509,10 +511,12 @@
       if (best) highlightCard(best.el, '#f59e0b');
       renderHud({
         storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
-        statusText: `Low match (${cards.length} scanned) — pick manually or try simpler search below`,
+        statusText: autoContinue
+          ? `Low match (${cards.length} scanned) — flagging for review & continuing...`
+          : `Low match (${cards.length} scanned) — pick manually or try simpler search below`,
         statusTone: 'warn',
         matchedTitle: best ? `${best.title}${best.price ? ' · ' + best.price : ''}` : '',
-        showManualControls: true
+        showManualControls: !autoContinue
       });
       return {
         status: 'needs_review',
@@ -533,10 +537,12 @@
     } catch (e) {
       renderHud({
         storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
-        statusText: 'Could not click Add button — click it manually then hit ✓ Added — Next →',
+        statusText: autoContinue
+          ? 'Could not click Add button — flagging for review & continuing...'
+          : 'Could not click Add button — click it manually then hit ✓ Added — Next →',
         statusTone: 'warn',
         matchedTitle: best.title,
-        showManualControls: true
+        showManualControls: !autoContinue
       });
       return { status: 'needs_review', cardsCount: cards.length, score: best.score, matchedTitle: best.title, matchedPrice: best.price, reason: 'Click failed — manual confirmation needed' };
     }
@@ -568,16 +574,20 @@
     }
     if (msg.type === 'SHOW_COMPLETE_HUD') {
       const hud = ensureHud();
+      const flagged = Number(msg.flaggedCount || 0);
       hud.innerHTML = `
         <div style="font-weight:700;color:#86efac;font-size:13px;margin-bottom:4px;">✓ Baatz Cart Fill Complete!</div>
         <div style="font-size:12px;color:#e7e5e4;margin-bottom:8px;">
           ${escapeHtml(msg.summary || 'Review your cart quantities and checkout whenever ready.')}
         </div>
-        <div style="display:flex;gap:6px;">
-          ${msg.cartUrl ? `<a href="${escapeHtml(msg.cartUrl)}" style="flex:1;text-align:center;background:#2c6e49;color:#fff;text-decoration:none;border-radius:7px;padding:7px 10px;font-weight:600;font-size:12px;">🛒 Open Cart to Review</a>` : ''}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${flagged > 0 ? `<button id="baatz-hud-review" style="flex:1;background:#b45309;color:#fff;border:0;border-radius:7px;padding:7px 10px;font-weight:600;cursor:pointer;font-size:12px;">⚠ Review ${flagged} Flagged</button>` : ''}
+          ${msg.cartUrl ? `<a href="${escapeHtml(msg.cartUrl)}" style="flex:1;text-align:center;background:#2c6e49;color:#fff;text-decoration:none;border-radius:7px;padding:7px 10px;font-weight:600;font-size:12px;">🛒 Open Cart</a>` : ''}
           <button id="baatz-hud-close" style="background:#292524;color:#d6d3d1;border:1px solid #44403c;border-radius:7px;padding:7px 10px;font-weight:600;cursor:pointer;font-size:12px;">Close</button>
         </div>
       `;
+      const rBtn = hud.querySelector('#baatz-hud-review');
+      if (rBtn) rBtn.onclick = () => chrome.runtime.sendMessage({ type: 'REVIEW_FLAGGED' });
       const cBtn = hud.querySelector('#baatz-hud-close');
       if (cBtn) cBtn.onclick = removeHud;
       sendResponse({ ok: true });

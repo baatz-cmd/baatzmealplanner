@@ -38,6 +38,14 @@
     </div>
   </section>
 
+  <!-- Auto-Continue Option (Semi-Auto) -->
+  <div id="auto-continue-bar" class="opt-bar">
+    <label class="opt-check" title="When checked, misses are flagged for end-of-run review so the queue never freezes mid-run">
+      <input id="chk-auto-continue" type="checkbox" checked />
+      <span>Auto-skip misses &amp; flag for review at end</span>
+    </label>
+  </div>
+
   <!-- Collapsible Paste Box -->
   <section id="paste-box" class="paste-box hidden">
     <textarea id="paste-json" rows="3" placeholder="Paste Cart JSON copied from Meal Planner -> Shop / Export..."></textarea>
@@ -61,6 +69,7 @@
   <!-- Run Action Buttons -->
   <section class="run-bar">
     <button id="btn-start" class="btn btn-primary flex-1">▶ Start Semi-Auto Fill</button>
+    <button id="btn-review-flagged" class="btn btn-warn hidden" title="Step through only the flagged items in Guided mode">⚠ Review Flagged</button>
     <button id="btn-resume" class="btn btn-primary flex-1 hidden">▶ Resume</button>
     <button id="btn-mark-next" class="btn btn-primary flex-1 hidden">✓ Added — Next →</button>
     <button id="btn-skip" class="btn btn-secondary hidden">⏭ Skip</button>

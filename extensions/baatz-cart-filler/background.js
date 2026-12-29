@@ -14,6 +14,7 @@ function defaultSession() {
     tripLabel: '',
     activeStore: 'Wegmans',
     mode: 'semi-auto', // 'semi-auto' | 'guided'
+    autoContinueOnMiss: true, // Auto-flag misses & keep filling queue instead of freezing
     status: 'idle',    // 'idle' | 'running' | 'paused' | 'waiting_user' | 'done'
     statusMessage: '',
     tabId: null,
@@ -31,6 +32,7 @@ async function getSession() {
   const data = await chrome.storage.local.get(STORAGE_KEY);
   const s = data[STORAGE_KEY];
   if (!s || !s.stores) return defaultSession();
+  if (typeof s.autoContinueOnMiss !== 'boolean') s.autoContinueOnMiss = true;
   for (const id of STORE_ORDER) {
     if (!Array.isArray(s.stores[id])) s.stores[id] = [];
   }
@@ -156,14 +158,15 @@ async function processNextInQueue() {
     const added = list.filter(i => i.status === 'added').length;
     const review = list.filter(i => i.status === 'needs_review' || i.status === 'not_found').length;
     const skipped = list.filter(i => i.status === 'skipped').length;
-    session.statusMessage = `Done! ${added} added · ${review} need review · ${skipped} skipped. Open cart to review & checkout.`;
+    session.statusMessage = `Done! ${added} added · ${review} flagged for review · ${skipped} skipped.`;
     await saveSession(session);
     if (session.tabId) {
       try {
         await chrome.tabs.sendMessage(session.tabId, {
           type: 'SHOW_COMPLETE_HUD',
           cartUrl: storeCfg.cartUrl,
-          summary: `${added} added to ${storeCfg.label}${review ? ` (${review} flagged for review)` : ''}. Review quantities & checkout when ready!`
+          flaggedCount: review,
+          summary: `${added} added to ${storeCfg.label}${review ? ` (${review} flagged for quick review)` : ''}. Review quantities & checkout when ready!`
         });
       } catch (_) {}
     }
@@ -215,6 +218,7 @@ async function processNextInQueue() {
       return;
     }
 
+    const willAutoContinue = fresh.mode !== 'guided' && fresh.autoContinueOnMiss !== false && attempt === tryQueries.length - 1;
     try {
       result = await chrome.tabs.sendMessage(tabId, {
         type: 'PROCESS_ITEM',
@@ -226,7 +230,8 @@ async function processNextInQueue() {
         quantity: entry.quantity,
         brandHint: entry.brandHint,
         searchQuery: usedQuery,
-        mode: fresh.mode
+        mode: fresh.mode,
+        autoContinue: willAutoContinue
       });
     } catch (err) {
       result = { status: 'needs_review', reason: 'Page navigated or reloaded before matching completed.' };
@@ -262,8 +267,18 @@ async function processNextInQueue() {
     latest.status = 'paused';
     latest.statusMessage = `Paused: ${result.reason || `Sign into ${storeCfg.label} in the open tab, then click Resume.`}`;
     await saveSession(latest);
+  } else if (latest.mode !== 'guided' && latest.autoContinueOnMiss !== false) {
+    // Semi-Auto with Auto-Continue ON: flag this item for review at the end and keep filling the rest of the cart!
+    targetItem.status = result?.status === 'not_found' ? 'not_found' : 'needs_review';
+    targetItem.matchedTitle = result?.matchedTitle || '';
+    targetItem.matchedPrice = result?.matchedPrice || '';
+    targetItem.reason = result?.reason || `Flagged for review ("${usedQuery}")`;
+    latest.currentIndex = nextIdx + 1;
+    latest.statusMessage = `Flagged "${targetItem.item}" for review — moving on (${nextIdx + 1}/${list.length})...`;
+    await saveSession(latest);
+    setTimeout(() => { processNextInQueue(); }, 1300);
   } else {
-    // Guided mode, low-confidence match, or not found -> pause cleanly on tab so user can pick or edit search in HUD
+    // Guided mode or Auto-Continue OFF -> pause cleanly on tab so user can pick or edit search in HUD
     targetItem.status = result?.status === 'not_found' ? 'not_found' : 'needs_review';
     targetItem.matchedTitle = result?.matchedTitle || '';
     targetItem.matchedPrice = result?.matchedPrice || '';
@@ -396,6 +411,38 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const session = await getSession();
       session.mode = msg.mode === 'guided' ? 'guided' : 'semi-auto';
       await saveSession(session);
+      return sendResponse({ ok: true, session });
+    }
+
+    if (msg.type === 'SET_AUTO_CONTINUE') {
+      const session = await getSession();
+      session.autoContinueOnMiss = Boolean(msg.enabled);
+      await saveSession(session);
+      return sendResponse({ ok: true, session });
+    }
+
+    if (msg.type === 'REVIEW_FLAGGED') {
+      const session = await getSession();
+      const list = session.stores[session.activeStore] || [];
+      let resetCount = 0;
+      list.forEach(it => {
+        if (it.status === 'needs_review' || it.status === 'not_found') {
+          it.status = 'pending';
+          it.reason = '';
+          resetCount++;
+        }
+      });
+      if (!resetCount) {
+        session.statusMessage = 'No flagged items left to review.';
+        await saveSession(session);
+        return sendResponse({ ok: false, session });
+      }
+      session.mode = 'guided';
+      session.currentIndex = 0;
+      session.status = 'running';
+      session.statusMessage = `Reviewing ${resetCount} flagged item${resetCount === 1 ? '' : 's'} in Guided mode...`;
+      await saveSession(session);
+      processNextInQueue();
       return sendResponse({ ok: true, session });
     }
 

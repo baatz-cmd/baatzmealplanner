@@ -95,6 +95,35 @@ body {
 .mode-btn.active { background: #ffffff; color: #2c6e49; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
 .load-actions { display: flex; gap: 4px; align-items: center; }
 
+.opt-bar {
+  padding: 5px 12px;
+  background: #faf9f5;
+  border-bottom: 1px solid #e5e2d9;
+}
+.opt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #44403c;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+.opt-check input { accent-color: #2c6e49; cursor: pointer; }
+.btn-warn {
+  background: #b45309;
+  color: #ffffff;
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-weight: 600;
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-warn:hover { background: #92400e; }
+
 .paste-box {
   padding: 8px 10px;
   background: #faf9f5;

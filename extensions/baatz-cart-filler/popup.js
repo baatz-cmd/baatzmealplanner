@@ -57,15 +57,23 @@ function render(session) {
     };
   });
 
-  // Mode buttons
-  document.getElementById('mode-semi').classList.toggle('active', session.mode !== 'guided');
-  document.getElementById('mode-guided').classList.toggle('active', session.mode === 'guided');
+  // Mode buttons & Auto-Continue checkbox
+  const isGuided = session.mode === 'guided';
+  document.getElementById('mode-semi').classList.toggle('active', !isGuided);
+  document.getElementById('mode-guided').classList.toggle('active', isGuided);
+  const autoBar = document.getElementById('auto-continue-bar');
+  const chkAuto = document.getElementById('chk-auto-continue');
+  if (autoBar) autoBar.classList.toggle('hidden', isGuided);
+  if (chkAuto) chkAuto.checked = session.autoContinueOnMiss !== false;
 
   // Progress bar & status
-  const doneCount = list.filter(i => i.status === 'added' || i.status === 'skipped').length;
   const addedCount = list.filter(i => i.status === 'added').length;
-  const pct = list.length ? Math.round((doneCount / list.length) * 100) : 0;
-  document.getElementById('progress-badge').textContent = `${addedCount}/${list.length} added`;
+  const flaggedCount = list.filter(i => i.status === 'needs_review' || i.status === 'not_found').length;
+  const processedCount = list.filter(i => i.status !== 'pending' && i.status !== 'working').length;
+  const pct = list.length ? Math.round((processedCount / list.length) * 100) : 0;
+  document.getElementById('progress-badge').textContent = flaggedCount
+    ? `${addedCount}/${list.length} · ${flaggedCount} ⚠`
+    : `${addedCount}/${list.length} added`;
   document.getElementById('progress-fill').style.width = `${pct}%`;
   document.getElementById('status-text').textContent = session.statusMessage || (
     list.length
@@ -75,6 +83,7 @@ function render(session) {
 
   // Action buttons visibility
   const btnStart = document.getElementById('btn-start');
+  const btnReviewFlagged = document.getElementById('btn-review-flagged');
   const btnResume = document.getElementById('btn-resume');
   const btnMarkNext = document.getElementById('btn-mark-next');
   const btnSkip = document.getElementById('btn-skip');
@@ -83,7 +92,12 @@ function render(session) {
 
   btnStart.classList.toggle('hidden', isRunning || isPaused || isWaiting);
   btnStart.disabled = !list.length;
-  btnStart.textContent = session.mode === 'guided' ? `▶ Start Guided (${storeCfg.short})` : `▶ Start Semi-Auto (${storeCfg.short})`;
+  btnStart.textContent = isGuided ? `▶ Start Guided (${storeCfg.short})` : `▶ Start Semi-Auto (${storeCfg.short})`;
+
+  if (btnReviewFlagged) {
+    btnReviewFlagged.classList.toggle('hidden', isRunning || isPaused || isWaiting || flaggedCount === 0);
+    btnReviewFlagged.textContent = `⚠ Review Flagged (${flaggedCount})`;
+  }
 
   btnResume.classList.toggle('hidden', !isPaused);
   btnMarkNext.classList.toggle('hidden', !isWaiting);
@@ -168,6 +182,20 @@ async function init() {
     const r = await sendBg({ type: 'SET_MODE', mode: 'guided' });
     if (r.session) render(r.session);
   };
+  const chkAuto = document.getElementById('chk-auto-continue');
+  if (chkAuto) {
+    chkAuto.onchange = async () => {
+      const r = await sendBg({ type: 'SET_AUTO_CONTINUE', enabled: chkAuto.checked });
+      if (r.session) render(r.session);
+    };
+  }
+  const btnReviewFlagged = document.getElementById('btn-review-flagged');
+  if (btnReviewFlagged) {
+    btnReviewFlagged.onclick = async () => {
+      const r = await sendBg({ type: 'REVIEW_FLAGGED' });
+      if (r.session) render(r.session);
+    };
+  }
 
   document.getElementById('file-json').onchange = async e => {
     const f = e.target.files?.[0];
