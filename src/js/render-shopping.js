@@ -1,9 +1,32 @@
     function renderShoppingList(summary) {
       const sum = summary || computeWeeklySummary();
       const week = getCurrentWeekData();
-      const { grouped, totalItems, totalAllStores, storeCounts, freshWfCount, hiddenOnHandCount, optimizerStats, tripWin } = buildShoppingList();
+      const { grouped, allItems, totalItems, totalAllStores, storeCounts, freshWfCount, hiddenOnHandCount, optimizerStats, tripWin } = buildShoppingList();
       const checkedMap = week.checked || {};
       const searchQ = (document.getElementById('shopping-search')?.value || '').trim().toLowerCase();
+
+      // Keep Chrome Extension live bridge updated with unchecked items for active shopping days
+      const bridgeEl = document.getElementById('baatz-cart-bridge');
+      if (bridgeEl) {
+        const storesPayload = { 'Amazon Fresh': [], 'Costco': [], 'Wegmans': [], 'Giant': [] };
+        for (const it of allItems) {
+          if (checkedMap[it.key]) continue;
+          if (!storesPayload[it.store]) continue;
+          storesPayload[it.store].push({
+            aisle: it.aisle,
+            quantity: it.qtyText || '1',
+            item: it.label,
+            brandHint: it.brand || '',
+            storeId: it.store
+          });
+        }
+        bridgeEl.textContent = JSON.stringify({
+          weekOf: getCurrentWeekKey(),
+          tripLabel: tripWin.label,
+          zip: '20854',
+          stores: storesPayload
+        });
+      }
 
       // Header sales badge + Optimizer status pill
       const salesBadge = document.getElementById('header-sales-badge');

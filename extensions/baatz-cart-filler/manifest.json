@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Baatz Meal Planner — Cart Filler",
+  "version": "1.0.0",
+  "description": "Semi-auto grocery cart filler for Baatz Family Meal Planner across Amazon Grocery Delivery, Costco Delivery, Wegmans Pickup & Giant #106. Never auto-checks out.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Baatz Cart Filler",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://www.amazon.com/*",
+    "https://sameday.costco.com/*",
+    "https://shop.wegmans.com/*",
+    "https://www.wegmans.com/*",
+    "https://giantfood.com/*",
+    "https://www.giantfood.com/*",
+    "https://*.workers.dev/*",
+    "https://*.pages.dev/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.workers.dev/*",
+        "https://*.pages.dev/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "file:///*meal_planner*"
+      ],
+      "js": ["content-planner.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

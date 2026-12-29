@@ -247,7 +247,7 @@
       <div class="p-4 border-b border-card flex items-start justify-between gap-3">
         <div>
           <h3 class="font-semibold text-base">Fast-Shop &amp; Store Cart Export (20854)</h3>
-          <p class="text-xs text-muted mt-0.5">Defaults: Giant #106 (Alex in-person), Amazon Fresh / Whole Foods &amp; Costco Delivery &middot; plus TJ's, Wegmans &amp; HT</p>
+          <p class="text-xs text-muted mt-0.5">Works with the <strong>Baatz Cart Filler</strong> Chrome extension (Amazon Grocery Delivery, Costco Delivery, Wegmans Pickup &amp; Giant #106)</p>
         </div>
         <button onclick="closeModal('modal-shop-export')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
       </div>
@@ -278,9 +278,10 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button type="button" onclick="openNextStoreBatch(5)" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Opens the next 5 unshopped items directly on this store's website">Open Next 5 in Store &nearr;</button>
           <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="copyStoreJson()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Copy Cart JSON to paste into Baatz Cart Filler Chrome extension">Copy Cart JSON</button>
+            <button type="button" onclick="downloadStoreJson()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">Cart JSON</button>
             <button type="button" onclick="copyAlexGiantDocList(true)" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Copy formatted store-walk checklist for Google Docs on Alex's phone">Copy Google Doc List</button>
             <button type="button" onclick="downloadStoreCsv()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">CSV</button>
-            <button type="button" onclick="downloadStoreJson()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">Cart JSON</button>
             <button type="button" onclick="downloadStoreShopSheet()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Standalone clickable HTML checklist for mobile or desktop">Shop Sheet (.html)</button>
           </div>
         </div>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baatz Cart Filler</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="hdr">
+    <div class="hdr-title">
+      <span class="logo">🛒</span>
+      <div>
+        <h1>Baatz Cart Filler</h1>
+        <p id="meta-line" class="sub">Amazon · Costco · Wegmans Pickup · Giant</p>
+      </div>
+    </div>
+    <button id="btn-import-tab" class="btn btn-primary btn-sm" title="Grab live shopping list from your open Baatz Meal Planner tab">
+      ⟳ Pull from Tab
+    </button>
+  </header>
+
+  <!-- Store Selector Tabs -->
+  <div id="store-tabs" class="store-tabs"></div>
+
+  <!-- Mode & Load Controls -->
+  <section class="controls-bar">
+    <div class="mode-group" role="group" aria-label="Cart filling mode">
+      <button id="mode-semi" class="mode-btn active" title="Auto-clicks Add to Cart on confident matches and pauses for review on ambiguous items">⚡ Semi-Auto</button>
+      <button id="mode-guided" class="mode-btn" title="Opens each search page and lets you pick every product manually">👆 Guided</button>
+    </div>
+    <div class="load-actions">
+      <label class="btn btn-ghost btn-xs" title="Upload Cart JSON downloaded from Shop / Export">
+        📄 JSON
+        <input id="file-json" type="file" accept=".json,application/json" hidden />
+      </label>
+      <button id="btn-toggle-paste" class="btn btn-ghost btn-xs" title="Paste Cart JSON copied from Meal Planner">📋 Paste</button>
+    </div>
+  </section>
+
+  <!-- Collapsible Paste Box -->
+  <section id="paste-box" class="paste-box hidden">
+    <textarea id="paste-json" rows="3" placeholder="Paste Cart JSON copied from Meal Planner -> Shop / Export..."></textarea>
+    <div class="paste-actions">
+      <button id="btn-paste-cancel" class="btn btn-ghost btn-xs">Cancel</button>
+      <button id="btn-paste-load" class="btn btn-primary btn-xs">Load JSON</button>
+    </div>
+  </section>
+
+  <!-- Progress & Status Strip -->
+  <section class="status-strip">
+    <div class="status-row">
+      <span id="status-text" class="status-text">Pull from your open Meal Planner tab or upload Cart JSON.</span>
+      <span id="progress-badge" class="badge">0/0</span>
+    </div>
+    <div class="progress-track">
+      <div id="progress-fill" class="progress-fill" style="width:0%"></div>
+    </div>
+  </section>
+
+  <!-- Run Action Buttons -->
+  <section class="run-bar">
+    <button id="btn-start" class="btn btn-primary flex-1">▶ Start Semi-Auto Fill</button>
+    <button id="btn-resume" class="btn btn-primary flex-1 hidden">▶ Resume</button>
+    <button id="btn-mark-next" class="btn btn-primary flex-1 hidden">✓ Added — Next →</button>
+    <button id="btn-skip" class="btn btn-secondary hidden">⏭ Skip</button>
+    <button id="btn-pause" class="btn btn-secondary hidden">⏸ Pause</button>
+    <button id="btn-stop" class="btn btn-danger hidden">✕</button>
+  </section>
+
+  <!-- Item Checklist -->
+  <main id="item-list" class="item-list"></main>
+
+  <!-- Footer: Open Store Cart (NEVER auto-checks out) -->
+  <footer class="ftr">
+    <button id="btn-reset" class="btn btn-ghost btn-xs" title="Reset checkmarks for this store">Reset Queue</button>
+    <button id="btn-open-cart" class="btn btn-secondary btn-sm">🛒 Open Store Cart to Review ↗</button>
+  </footer>
+
+  <script src="stores.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

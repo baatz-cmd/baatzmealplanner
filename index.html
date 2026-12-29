@@ -549,6 +549,8 @@
         <!-- Spacious 2-Column Aisle Grid -->
         <div id="shopping-list-body" class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"></div>
       </div>
+      <!-- Live read-only bridge for Baatz Cart Filler Chrome Extension -->
+      <script id="baatz-cart-bridge" type="application/json">{}</script>
     </section>
 
     <!-- VIEW 2: FAMILY MAINSTAYS -->
@@ -1138,7 +1140,7 @@
       <div class="p-4 border-b border-card flex items-start justify-between gap-3">
         <div>
           <h3 class="font-semibold text-base">Fast-Shop &amp; Store Cart Export (20854)</h3>
-          <p class="text-xs text-muted mt-0.5">Defaults: Giant #106 (Alex in-person), Amazon Fresh / Whole Foods &amp; Costco Delivery &middot; plus TJ's, Wegmans &amp; HT</p>
+          <p class="text-xs text-muted mt-0.5">Works with the <strong>Baatz Cart Filler</strong> Chrome extension (Amazon Grocery Delivery, Costco Delivery, Wegmans Pickup &amp; Giant #106)</p>
         </div>
         <button onclick="closeModal('modal-shop-export')" class="text-muted hover:text-main text-xl leading-none px-2 cursor-pointer">&times;</button>
       </div>
@@ -1169,9 +1171,10 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <button type="button" onclick="openNextStoreBatch(5)" class="btn-primary px-3.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Opens the next 5 unshopped items directly on this store's website">Open Next 5 in Store &nearr;</button>
           <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="copyStoreJson()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Copy Cart JSON to paste into Baatz Cart Filler Chrome extension">Copy Cart JSON</button>
+            <button type="button" onclick="downloadStoreJson()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">Cart JSON</button>
             <button type="button" onclick="copyAlexGiantDocList(true)" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Copy formatted store-walk checklist for Google Docs on Alex's phone">Copy Google Doc List</button>
             <button type="button" onclick="downloadStoreCsv()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">CSV</button>
-            <button type="button" onclick="downloadStoreJson()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer">Cart JSON</button>
             <button type="button" onclick="downloadStoreShopSheet()" class="btn-secondary px-2.5 py-1.5 rounded-lg font-medium cursor-pointer" title="Standalone clickable HTML checklist for mobile or desktop">Shop Sheet (.html)</button>
           </div>
         </div>
@@ -1364,7 +1367,7 @@ Whole Milk, 1 gal"></textarea>
     const STORES = [
       { id: 'Amazon Fresh',  label: 'Amazon Grocery Delivery', short: 'Amazon',  primary: true,  mode: 'delivery',  modeTag: 'Delivery',  badgeClass: 'badge-fresh',   searchUrl: q => `https://www.amazon.com/s?k=${encodeURIComponent(q)}&i=amazonfresh` },
       { id: 'Costco',        label: 'Costco Delivery',         short: 'Costco',  primary: true,  mode: 'delivery',  modeTag: 'Delivery',  badgeClass: 'badge-costco',  searchUrl: q => `https://sameday.costco.com/store/costco/s?k=${encodeURIComponent(q)}` },
-      { id: 'Wegmans',       label: 'Wegmans Pickup',          short: 'Wegmans', primary: true,  mode: 'pickup',    modeTag: 'Pickup',    badgeClass: 'badge-wegmans', searchUrl: q => `https://www.wegmans.com/shop/search?query=${encodeURIComponent(q)}` },
+      { id: 'Wegmans',       label: 'Wegmans Pickup',          short: 'Wegmans', primary: true,  mode: 'pickup',    modeTag: 'Pickup',    badgeClass: 'badge-wegmans', searchUrl: q => `https://shop.wegmans.com/search?search_term=${encodeURIComponent(q)}` },
       { id: 'Giant',         label: 'Giant #106 (If Needed)',  short: 'Giant',   primary: true,  mode: 'in-person', modeTag: 'If Needed', badgeClass: 'badge-giant',   searchUrl: q => `https://giantfood.com/product-search/${encodeURIComponent(q)}` },
       { id: 'Whole Foods',   label: 'Whole Foods Delivery',    short: 'WF',      primary: false, mode: 'delivery',  modeTag: 'Delivery',  badgeClass: 'badge-wf',      searchUrl: q => `https://www.amazon.com/s?k=${encodeURIComponent(q)}&i=wholefoods` },
       { id: "Trader Joe's",  label: "Trader Joe's",            short: "TJ's",    primary: false, mode: 'in-person', modeTag: 'In-Person', badgeClass: 'badge-tj',      searchUrl: q => `https://www.traderjoes.com/home/search?q=${encodeURIComponent(q)}&section=products` },
@@ -7941,9 +7944,32 @@ Whole Milk, 1 gal"></textarea>
     function renderShoppingList(summary) {
       const sum = summary || computeWeeklySummary();
       const week = getCurrentWeekData();
-      const { grouped, totalItems, totalAllStores, storeCounts, freshWfCount, hiddenOnHandCount, optimizerStats, tripWin } = buildShoppingList();
+      const { grouped, allItems, totalItems, totalAllStores, storeCounts, freshWfCount, hiddenOnHandCount, optimizerStats, tripWin } = buildShoppingList();
       const checkedMap = week.checked || {};
       const searchQ = (document.getElementById('shopping-search')?.value || '').trim().toLowerCase();
+
+      // Keep Chrome Extension live bridge updated with unchecked items for active shopping days
+      const bridgeEl = document.getElementById('baatz-cart-bridge');
+      if (bridgeEl) {
+        const storesPayload = { 'Amazon Fresh': [], 'Costco': [], 'Wegmans': [], 'Giant': [] };
+        for (const it of allItems) {
+          if (checkedMap[it.key]) continue;
+          if (!storesPayload[it.store]) continue;
+          storesPayload[it.store].push({
+            aisle: it.aisle,
+            quantity: it.qtyText || '1',
+            item: it.label,
+            brandHint: it.brand || '',
+            storeId: it.store
+          });
+        }
+        bridgeEl.textContent = JSON.stringify({
+          weekOf: getCurrentWeekKey(),
+          tripLabel: tripWin.label,
+          zip: '20854',
+          stores: storesPayload
+        });
+      }
 
       // Header sales badge + Optimizer status pill
       const salesBadge = document.getElementById('header-sales-badge');
@@ -10240,28 +10266,43 @@ Whole Milk, 1 gal"></textarea>
       showToast(`Downloaded ${sInfo.label} CSV (${items.length} items)`);
     }
 
-    function downloadStoreJson() {
+    function buildStoreCartJsonPayload() {
       const storeId = state.exportStore || 'Giant';
       const sInfo = getStoreInfo(storeId);
       const checkedMap = getCurrentWeekData().checked || {};
+      const { tripWin } = buildShoppingList();
       const items = getShopExportItems().filter(i => !checkedMap[i.key]);
-      if (!items.length) return showToast('No unchecked items to export!');
-      const payload = {
+      if (!items.length) return null;
+      return {
+        storeId,
         store: sInfo.label,
         zip: '20854',
         weekOf: getCurrentWeekKey(),
+        tripLabel: tripWin.label,
         itemCount: items.length,
         items: items.map(it => ({
           aisle: it.aisle,
           quantity: it.qtyText || '1',
           item: it.label,
           brandHint: it.brand || '',
+          storeId,
           shopUrl: getStoreSearchUrl(it.label, storeId),
           sources: it.sources
         }))
       };
-      triggerDownload(JSON.stringify(payload, null, 2), `baatz-${storeId.toLowerCase().replace(/\s+/g, '-')}-cart-${getCurrentWeekKey()}.json`, 'application/json');
-      showToast(`Downloaded ${sInfo.label} Cart JSON (${items.length} items)`);
+    }
+
+    function downloadStoreJson() {
+      const payload = buildStoreCartJsonPayload();
+      if (!payload) return showToast('No unchecked items to export!');
+      triggerDownload(JSON.stringify(payload, null, 2), `baatz-${payload.storeId.toLowerCase().replace(/\s+/g, '-')}-cart-${payload.weekOf}.json`, 'application/json');
+      showToast(`Downloaded ${payload.store} Cart JSON (${payload.itemCount} items)`);
+    }
+
+    function copyStoreJson() {
+      const payload = buildStoreCartJsonPayload();
+      if (!payload) return showToast('No unchecked items to copy!');
+      copyToClipboard(JSON.stringify(payload, null, 2), `Copied ${payload.store} Cart JSON (${payload.itemCount} items) — paste into Baatz Cart Filler extension!`);
     }
 
     function downloadStoreShopSheet() {

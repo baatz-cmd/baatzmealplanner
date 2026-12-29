@@ -32,6 +32,7 @@
 | Recipe Breakdown modal & Recipe Editor modal | `src/js/modals-recipe.js` | ~648 lines |
 | Shop/Export modal, Build-from-Kitchen modal, Weekly Sales & Optimizer modal, Alex's Doc | `src/js/modals-shopping.js` | ~705 lines |
 | Whole Foods / Grocery Order importer, Dark/Light mode toggle & app boot | `src/js/import-order-theme.js` | ~410 lines |
+| Chrome Extension (Semi-Auto Cart Filler for Amazon, Costco, Wegmans, Giant) | `extensions/baatz-cart-filler/` | MV3 extension (no build needed) |
 
 ## Build, Deploy & Sync Commands
 

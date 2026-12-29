@@ -132,28 +132,43 @@
       showToast(`Downloaded ${sInfo.label} CSV (${items.length} items)`);
     }
 
-    function downloadStoreJson() {
+    function buildStoreCartJsonPayload() {
       const storeId = state.exportStore || 'Giant';
       const sInfo = getStoreInfo(storeId);
       const checkedMap = getCurrentWeekData().checked || {};
+      const { tripWin } = buildShoppingList();
       const items = getShopExportItems().filter(i => !checkedMap[i.key]);
-      if (!items.length) return showToast('No unchecked items to export!');
-      const payload = {
+      if (!items.length) return null;
+      return {
+        storeId,
         store: sInfo.label,
         zip: '20854',
         weekOf: getCurrentWeekKey(),
+        tripLabel: tripWin.label,
         itemCount: items.length,
         items: items.map(it => ({
           aisle: it.aisle,
           quantity: it.qtyText || '1',
           item: it.label,
           brandHint: it.brand || '',
+          storeId,
           shopUrl: getStoreSearchUrl(it.label, storeId),
           sources: it.sources
         }))
       };
-      triggerDownload(JSON.stringify(payload, null, 2), `baatz-${storeId.toLowerCase().replace(/\s+/g, '-')}-cart-${getCurrentWeekKey()}.json`, 'application/json');
-      showToast(`Downloaded ${sInfo.label} Cart JSON (${items.length} items)`);
+    }
+
+    function downloadStoreJson() {
+      const payload = buildStoreCartJsonPayload();
+      if (!payload) return showToast('No unchecked items to export!');
+      triggerDownload(JSON.stringify(payload, null, 2), `baatz-${payload.storeId.toLowerCase().replace(/\s+/g, '-')}-cart-${payload.weekOf}.json`, 'application/json');
+      showToast(`Downloaded ${payload.store} Cart JSON (${payload.itemCount} items)`);
+    }
+
+    function copyStoreJson() {
+      const payload = buildStoreCartJsonPayload();
+      if (!payload) return showToast('No unchecked items to copy!');
+      copyToClipboard(JSON.stringify(payload, null, 2), `Copied ${payload.store} Cart JSON (${payload.itemCount} items) — paste into Baatz Cart Filler extension!`);
     }
 
     function downloadStoreShopSheet() {
