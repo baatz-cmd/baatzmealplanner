@@ -237,33 +237,55 @@ async function processNextInQueue() {
 
 async function importFromOpenMealPlannerTab() {
   const tabs = await chrome.tabs.query({});
-  const candidateTabs = tabs.filter(t => {
-    const u = (t.url || '').toLowerCase();
-    const title = (t.title || '').toLowerCase();
-    return title.includes('baatz') || title.includes('meal planner') || u.includes('baatzmealplanner') || u.includes('meal_planner');
-  });
-  if (!candidateTabs.length) {
-    return { ok: false, error: 'No open Baatz Meal Planner tab found. Open your bookmarked Meal Planner tab first (or upload a Cart JSON file).' };
-  }
-  // Prefer active tab if it matches, otherwise first match
-  const tab = candidateTabs.find(t => t.active) || candidateTabs[0];
-  try {
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: () => {
-        const el = document.getElementById('baatz-cart-bridge');
-        if (!el || !el.textContent) return null;
-        try { return JSON.parse(el.textContent); } catch (e) { return null; }
-      }
+  const isMealPlannerUrl = rawUrl => {
+    const u = String(rawUrl || '').toLowerCase();
+    if (!u || u.startsWith('chrome://') || u.startsWith('chrome-extension://')) return false;
+    // Never match Gmail, Google Docs/Drive, GitHub, or store sites just because 'baatz' is in email/title
+    if (/^https?:\/\/(mail|docs|drive|calendar|accounts)\.google\.com\//.test(u)) return false;
+    if (/^https?:\/\/github\.com\//.test(u)) return false;
+    return (
+      u.includes('baatzmealplanner') ||
+      u.includes('meal_planner_dashboard') ||
+      /^https?:\/\/[^/]+\.(workers|pages)\.dev\//.test(u) ||
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u) ||
+      (u.startsWith('file://') && u.includes('meal_planner'))
+    );
+  };
+
+  const candidateTabs = tabs
+    .filter(t => isMealPlannerUrl(t.url))
+    .sort((a, b) => {
+      const aExact = (a.url || '').toLowerCase().includes('baatzmealplanner') ? 1 : 0;
+      const bExact = (b.url || '').toLowerCase().includes('baatzmealplanner') ? 1 : 0;
+      if (bExact !== aExact) return bExact - aExact;
+      return (b.active ? 1 : 0) - (a.active ? 1 : 0);
     });
-    const payload = results && results[0] && results[0].result;
-    if (!payload) {
-      return { ok: false, error: 'Refresh your Meal Planner tab once so the live Cart Filler bridge loads, then try again.' };
-    }
-    return { ok: true, payload };
-  } catch (err) {
-    return { ok: false, error: `Could not read Meal Planner tab: ${err.message || err}` };
+
+  if (!candidateTabs.length) {
+    return { ok: false, error: 'No open Baatz Meal Planner tab found. Open baatzmealplanner1.brendonbaatz.workers.dev first, then click Pull from Tab.' };
   }
+
+  let lastErr = '';
+  for (const tab of candidateTabs) {
+    try {
+      const results = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          const el = document.getElementById('baatz-cart-bridge');
+          if (!el || !el.textContent) return null;
+          try { return JSON.parse(el.textContent); } catch (e) { return null; }
+        }
+      });
+      const payload = results && results[0] && results[0].result;
+      if (payload && payload.stores) {
+        return { ok: true, payload };
+      }
+      lastErr = 'Refresh your Meal Planner tab once so the live Cart Filler bridge loads, then click Pull from Tab again.';
+    } catch (err) {
+      lastErr = `Could not read Meal Planner tab: ${err.message || err}`;
+    }
+  }
+  return { ok: false, error: lastErr || 'Refresh your Meal Planner tab once, then click Pull from Tab again.' };
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {

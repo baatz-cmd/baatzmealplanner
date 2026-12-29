@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Baatz Meal Planner — Cart Filler",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Semi-auto grocery cart filler for Baatz Family Meal Planner across Amazon Grocery Delivery, Costco Delivery, Wegmans Pickup & Giant #106. Never auto-checks out.",
   "icons": {
     "16": "icons/icon16.png",
