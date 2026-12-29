@@ -1,7 +1,7 @@
     function renderShoppingList(summary) {
       const sum = summary || computeWeeklySummary();
       const week = getCurrentWeekData();
-      const { grouped, totalItems, totalAllStores, storeCounts, freshWfCount, hiddenOnHandCount, optimizerStats } = buildShoppingList();
+      const { grouped, totalItems, totalAllStores, storeCounts, freshWfCount, hiddenOnHandCount, optimizerStats, tripWin } = buildShoppingList();
       const checkedMap = week.checked || {};
       const searchQ = (document.getElementById('shopping-search')?.value || '').trim().toLowerCase();
 
@@ -38,12 +38,40 @@
         `;
       }
 
-      // Trip Window Pills (Full Week / Trip 1 Mon-Wed / Trip 2 Thu-Sun)
-      const tw = state.tripWindow || 'ALL';
+      // Partial-Week Day Toggles (Mon..Sun) + Include Staples Checkbox
+      const activeDaySet = new Set(tripWin.days);
+      const weekKey = getCurrentWeekKey();
+      const todayISO = getTodayISO();
+      const todayIdx = DAYS.findIndex((_, idx) => getDayISO(weekKey, idx) === todayISO);
+      const daysBar = document.getElementById('shop-days-bar');
+      if (daysBar) {
+        daysBar.innerHTML = `<span class="text-[11px] text-muted font-medium mr-0.5">Shop days:</span>` + DAYS.map((d, idx) => {
+          const on = activeDaySet.has(d);
+          const isToday = idx === todayIdx;
+          return `<button type="button" onclick="toggleShopDay('${d}')" class="px-2 py-0.5 rounded-md font-medium cursor-pointer text-[11px] transition-opacity ${on ? 'tab-active' : 'pill-inactive opacity-45 line-through'}" title="${DAY_NAMES[d]} (${getDateForDay(weekKey, idx)})${isToday ? ' · Today' : ''} — click to ${on ? 'exclude from' : 'include in'} shopping list">${d}${isToday ? '&#8226;' : ''}</button>`;
+        }).join('') + `
+          <label class="inline-flex items-center gap-1 text-[11px] text-muted cursor-pointer select-none ml-1.5 pl-1.5 border-l border-theme" title="Include Weekly Household Fruit &amp; Snack Staples, Baking Prep, and Manual Extras in this shopping trip">
+            <input type="checkbox" ${tripWin.includeStaples ? 'checked' : ''} onchange="toggleShopIncludeStaples(this.checked)" class="rounded cursor-pointer" />
+            <span>Staples &amp; baking</span>
+          </label>
+        `;
+      }
+
+      // Quick Partial-Week Presets (Full Week / From Today / From Tomorrow / Mon-Wed / Thu-Sun)
       const twBar = document.getElementById('trip-window-bar');
       if (twBar) {
-        twBar.innerHTML = TRIP_WINDOWS.map(t => `
-          <button type="button" onclick="setTripWindow('${t.id}')" class="px-2.5 py-1 rounded-md font-medium cursor-pointer shrink-0 ${tw === t.id ? 'tab-active' : 'tab-inactive'}">${t.label}</button>
+        const curKey = tripWin.days.join(',');
+        const fromTodayDays = DAYS.slice(todayIdx >= 0 ? todayIdx : 0).join(',');
+        const fromTmrwDays = (todayIdx >= 0 && todayIdx < DAYS.length - 1 ? DAYS.slice(todayIdx + 1) : todayIdx === DAYS.length - 1 ? ['Sun'] : DAYS.slice(1)).join(',');
+        const presets = [
+          { id: 'ALL', label: 'All 7d', match: tripWin.days.length === 7 },
+          ...(todayIdx > 0 ? [{ id: 'FROM_TODAY', label: `From ${DAYS[todayIdx]}`, match: curKey === fromTodayDays }] : []),
+          ...(todayIdx >= 0 && todayIdx < DAYS.length - 1 ? [{ id: 'FROM_TOMORROW', label: `From ${DAYS[todayIdx + 1]}`, match: curKey === fromTmrwDays }] : []),
+          { id: 'TRIP1', label: 'Mon–Wed', match: curKey === 'Mon,Tue,Wed' },
+          { id: 'TRIP2', label: 'Thu–Sun', match: curKey === 'Thu,Fri,Sat,Sun' }
+        ];
+        twBar.innerHTML = `<span class="text-[11px] text-muted mr-0.5">Quick:</span>` + presets.map(p => `
+          <button type="button" onclick="setShopDaysPreset('${p.id}')" class="px-2 py-0.5 rounded-md font-medium cursor-pointer shrink-0 text-[11px] ${p.match ? 'pill-active' : 'pill-inactive'}">${escapeHtml(p.label)}</button>
         `).join('');
       }
 
@@ -95,22 +123,30 @@
       const remainingTotal = totalItems - checkedCount;
 
       document.getElementById('list-progress-badge').textContent = `${checkedCount}/${totalItems}`;
-      const displayEst = Math.max(0, sum.totalEstimatedCost - optimizerStats.activeSavings);
-      document.getElementById('list-cost-badge').textContent = `Est. ~${formatMoneyShort(displayEst)}`;
+      const displayEst = tripWin.isPartial
+        ? optimizerStats.currentAssignedCost
+        : Math.max(0, sum.totalEstimatedCost - optimizerStats.activeSavings);
+      document.getElementById('list-cost-badge').textContent = tripWin.isPartial
+        ? `Cart ~${formatMoneyShort(displayEst)} (${tripWin.label})`
+        : `Est. ~${formatMoneyShort(displayEst)}`;
       document.getElementById('list-progress-bar').style.width = `${totalItems ? Math.round((checkedCount / totalItems) * 100) : 0}%`;
       document.getElementById('onhand-hidden-count').textContent = hiddenOnHandCount > 0 ? `(${hiddenOnHandCount})` : '';
 
       const shopTabBadge = document.getElementById('shopping-count-badge');
       if (shopTabBadge) shopTabBadge.textContent = `(${remainingTotal})`;
       const shopWeekEl = document.getElementById('shop-week-label');
-      if (shopWeekEl) shopWeekEl.textContent = `Week of ${formatWeekRange(getCurrentWeekKey())}`;
+      if (shopWeekEl) {
+        shopWeekEl.textContent = tripWin.isPartial
+          ? `Week of ${formatWeekRange(weekKey)} · Shopping: ${tripWin.label}`
+          : `Week of ${formatWeekRange(weekKey)} · Full Week`;
+      }
 
       const fabTxt = document.getElementById('mobile-shop-fab-text');
       if (fabTxt) fabTxt.textContent = `Shopping List (${remainingTotal} left · ~${formatMoneyShort(displayEst)})`;
 
       const body = document.getElementById('shopping-list-body');
       if (totalItems === 0) {
-        body.innerHTML = `<div class="lg:col-span-2 text-center py-10 text-muted text-xs">${hiddenOnHandCount > 0 ? 'All needed items for this trip/store are already on hand! Uncheck "Hide on-hand" or switch filter.' : 'No items in this trip/store view yet.'}</div>`;
+        body.innerHTML = `<div class="lg:col-span-2 text-center py-10 text-muted text-xs">${hiddenOnHandCount > 0 ? 'All needed items for the selected days/store are already on hand! Uncheck "Hide on-hand" or switch filter.' : 'No items for the selected days/store yet — toggle days on above or add meals.'}</div>`;
         return;
       }
 

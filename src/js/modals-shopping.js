@@ -349,7 +349,7 @@
     }
 
     function optimizeShoppingStores(closeAfter = false) {
-      const { allItems } = buildShoppingList('ALL');
+      const { allItems } = buildShoppingList();
       if (!state.storeOverrides) state.storeOverrides = {};
       let moved = 0;
       for (const it of allItems) {
@@ -363,18 +363,18 @@
       renderAll();
       if (closeAfter) closeModal('modal-weekly-sales');
       else if (!document.getElementById('modal-weekly-sales').classList.contains('hidden')) renderWeeklySalesModal();
-      const { optimizerStats, storeCounts } = buildShoppingList('ALL');
+      const { optimizerStats, storeCounts, tripWin } = buildShoppingList();
       const parts = STORES
         .filter(s => (storeCounts[s.id] || 0) > 0)
         .map(s => `${s.short}${s.modeTag ? ' ' + s.modeTag : ''} (${storeCounts[s.id]})`);
-      showToast(`Optimized! ${parts.join(' · ')} — est. ~${formatMoneyShort(optimizerStats.activeSavings)} saved!`);
+      showToast(`Optimized (${tripWin.label})! ${parts.join(' · ')} — est. ~${formatMoneyShort(optimizerStats.activeSavings)} saved!`);
     }
 
     function rollCostcoIntoOtherStores() {
       const remainingStores = getEnabledOptimizerStores().filter(id => id !== 'Costco');
       state.enabledOptimizerStores = remainingStores.length ? remainingStores : ['Wegmans'];
       state.includeCostco = false;
-      const { allItems } = buildShoppingList('ALL');
+      const { allItems } = buildShoppingList();
       if (!state.storeOverrides) state.storeOverrides = {};
       let moved = 0;
       for (const it of allItems) {
@@ -396,7 +396,7 @@
         return;
       }
       state.enabledOptimizerStores = remainingStores;
-      const { allItems } = buildShoppingList('ALL');
+      const { allItems } = buildShoppingList();
       if (!state.storeOverrides) state.storeOverrides = {};
       let moved = 0;
       for (const it of allItems) {
@@ -548,7 +548,7 @@
         }).join('');
       }
 
-      const { allItems, optimizerStats } = buildShoppingList('ALL');
+      const { allItems, optimizerStats, tripWin } = buildShoppingList();
       // Build dynamic preview split across active stores
       const bestCounts = {};
       STORES.forEach(s => { bestCounts[s.id] = 0; });
@@ -571,10 +571,10 @@
 
       document.getElementById('ws-preview-banner').innerHTML = `
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="font-semibold text-main">Optimal Split (${enabledSet.size} stores):</span>
+          <span class="font-semibold text-main">Optimal Split (${escapeHtml(tripWin.label)} · ${enabledSet.size} stores):</span>
           ${previewBadges || '<span class="text-muted">No items on list yet</span>'}
         </div>
-        <div class="font-semibold text-accent tabular-nums">Est. Savings vs All-Giant: ~${formatMoneyShort(optimizerStats.potentialSavings)}/wk</div>
+        <div class="font-semibold text-accent tabular-nums">Est. Savings vs All-Giant: ~${formatMoneyShort(optimizerStats.potentialSavings)}</div>
       `;
 
       const sales = state.weeklySales || [];

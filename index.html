@@ -501,10 +501,13 @@
           <div id="shop-optimizer-stores" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
         </div>
 
-        <!-- Trip Window Split + Store Split Filters -->
-        <div class="no-print px-4 py-2.5 border-b border-card flex flex-wrap items-center justify-between gap-2.5 text-xs">
-          <div id="trip-window-bar" class="flex items-center gap-1.5 overflow-x-auto"></div>
-          <div id="store-filter-bar" class="flex items-center gap-1.5 overflow-x-auto"></div>
+        <!-- Partial-Week Day Toggles + Quick Presets + Store Split Filters -->
+        <div class="no-print px-4 py-2.5 border-b border-card space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="shop-days-bar" class="flex flex-wrap items-center gap-1.5"></div>
+            <div id="trip-window-bar" class="flex flex-wrap items-center gap-1"></div>
+          </div>
+          <div id="store-filter-bar" class="flex items-center gap-1.5 overflow-x-auto pt-1 border-t border-theme"></div>
         </div>
 
         <!-- Costco & Giant (If Needed) Hint Bars -->
@@ -5135,6 +5138,8 @@ Whole Milk, 1 gal"></textarea>
       return {
         meals,
         holidays: {},
+        shopDays: [...DAYS],
+        shopIncludeStaples: true,
         weekRecipes: {},
         baking: [],
         childLunches: defaultChildWeekLunches(),
@@ -6275,13 +6280,61 @@ Whole Milk, 1 gal"></textarea>
       };
     }
 
+    function formatActiveShopDaysLabel(days) {
+      const ordered = DAYS.filter(d => days.includes(d));
+      if (ordered.length === 0) return 'No meal days (staples only)';
+      if (ordered.length === DAYS.length) return 'Full Week';
+      if (ordered.length === 1) return `${DAY_NAMES[ordered[0]]} only`;
+      // Check if contiguous range in Mon..Sun
+      const idxs = ordered.map(d => DAYS.indexOf(d));
+      let contiguous = true;
+      for (let i = 1; i < idxs.length; i++) {
+        if (idxs[i] !== idxs[i - 1] + 1) { contiguous = false; break; }
+      }
+      if (contiguous) {
+        return `${ordered[0]}–${ordered[ordered.length - 1]} (${ordered.length} days)`;
+      }
+      return `${ordered.join(', ')} (${ordered.length} days)`;
+    }
+
+    function getActiveShopWindow(week = null, overrideTripWindow = null) {
+      if (overrideTripWindow) {
+        const preset = TRIP_WINDOWS.find(t => t.id === overrideTripWindow) || TRIP_WINDOWS[0];
+        return {
+          ...preset,
+          isPartial: preset.days.length < DAYS.length
+        };
+      }
+      const wk = week || getCurrentWeekData();
+      let days;
+      let includeStaples;
+      if (Array.isArray(wk.shopDays)) {
+        days = DAYS.filter(d => wk.shopDays.includes(d));
+        includeStaples = wk.shopIncludeStaples !== false;
+      } else {
+        const legacy = TRIP_WINDOWS.find(t => t.id === (state.tripWindow || 'ALL')) || TRIP_WINDOWS[0];
+        days = [...legacy.days];
+        includeStaples = legacy.includeStaples;
+      }
+      const isAll = days.length === DAYS.length;
+      const isTrip1 = days.length === 3 && days.join(',') === 'Mon,Tue,Wed';
+      const isTrip2 = days.length === 4 && days.join(',') === 'Thu,Fri,Sat,Sun';
+      const id = isAll ? 'ALL' : isTrip1 ? 'TRIP1' : isTrip2 ? 'TRIP2' : 'CUSTOM';
+      return {
+        id,
+        label: formatActiveShopDaysLabel(days),
+        days,
+        includeStaples,
+        isPartial: !isAll
+      };
+    }
+
     function buildShoppingList(overrideTripWindow = null) {
       const week = getCurrentWeekData();
       const recipeMap = getCombinedRecipeLookup();
       const onHandSet = getOnHandSet();
       const agg = new Map();
-      const activeTripId = overrideTripWindow || state.tripWindow || 'ALL';
-      const tripWin = TRIP_WINDOWS.find(t => t.id === activeTripId) || TRIP_WINDOWS[0];
+      const tripWin = getActiveShopWindow(week, overrideTripWindow);
       const allowedDays = new Set(tripWin.days);
 
       function addToAgg(itemName, qty, unit, aisle, sourceLabel, preferredStore = null) {
@@ -7696,12 +7749,14 @@ Whole Milk, 1 gal"></textarea>
       const week = getCurrentWeekData();
       const todayISO = getTodayISO();
       const recipeMap = getCombinedRecipeLookup();
+      const activeShopDaySet = new Set(getActiveShopWindow(week).days);
 
       document.getElementById('week-rows').innerHTML = DAYS.map((day, idx) => {
         const dateStr = getDateForDay(weekKey, idx);
         const isToday = getDayISO(weekKey, idx) === todayISO;
         const isWknd = day === 'Sat' || day === 'Sun';
         const isHoliday = !!week.holidays?.[day];
+        const inShop = activeShopDaySet.has(day);
         const dm = week.meals[day] || {
           Breakfast: { recipeId: '', customText: '', servings: 4, cook: 'Together' },
           Lunch: { recipeId: '', customText: '', servings: (isWknd || isHoliday) ? 4 : 1, cook: 'Alex' },
@@ -7721,6 +7776,14 @@ Whole Milk, 1 gal"></textarea>
                          class="badge-pill text-xs px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 cursor-pointer hover:opacity-80"
                          title="Click to mark ${DAY_NAMES[day]} as Holiday / No School (switches lunch to Family &amp; skips school boxes)">School day</button>`);
 
+        const shopDayBtn = inShop
+          ? `<button type="button" onclick="toggleShopDay('${day}')"
+                     class="badge-accent text-[11px] px-1.5 py-0.5 rounded-md font-medium inline-flex items-center gap-1 cursor-pointer hover:opacity-85"
+                     title="Included in shopping list — click to skip ${DAY_NAMES[day]} from groceries">&#128722; In Shop</button>`
+          : `<button type="button" onclick="toggleShopDay('${day}')"
+                     class="pill-inactive opacity-65 line-through text-[11px] px-1.5 py-0.5 rounded-md font-medium inline-flex items-center gap-1 cursor-pointer hover:opacity-90"
+                     title="Skipped from shopping list — click to include ${DAY_NAMES[day]} in groceries">&#128722; Skipped</button>`;
+
         return `
           <article class="surface-card rounded-xl p-2.5 md:p-3 grid grid-cols-1 md:grid-cols-12 gap-2 items-stretch ${isToday ? 'day-today' : ''}">
             <div class="md:col-span-2 flex md:flex-col justify-between md:px-1.5 border-b md:border-b-0 md:border-r border-card pb-2 md:pb-0 gap-1">
@@ -7730,8 +7793,9 @@ Whole Milk, 1 gal"></textarea>
                   ${isToday ? `<span class="badge-accent text-xs px-1.5 py-0 rounded-full font-medium">Today</span>` : ''}
                 </div>
                 <div class="text-xs text-muted">${dateStr}</div>
-                <div class="mt-1">
+                <div class="mt-1 flex flex-wrap items-center gap-1">
                   ${dayBadgeBtn}
+                  ${shopDayBtn}
                 </div>
               </div>
               <div class="text-right md:text-left tabular-nums pt-0.5 md:pt-2 md:border-t md:border-theme">
@@ -7877,7 +7941,7 @@ Whole Milk, 1 gal"></textarea>
     function renderShoppingList(summary) {
       const sum = summary || computeWeeklySummary();
       const week = getCurrentWeekData();
-      const { grouped, totalItems, totalAllStores, storeCounts, freshWfCount, hiddenOnHandCount, optimizerStats } = buildShoppingList();
+      const { grouped, totalItems, totalAllStores, storeCounts, freshWfCount, hiddenOnHandCount, optimizerStats, tripWin } = buildShoppingList();
       const checkedMap = week.checked || {};
       const searchQ = (document.getElementById('shopping-search')?.value || '').trim().toLowerCase();
 
@@ -7914,12 +7978,40 @@ Whole Milk, 1 gal"></textarea>
         `;
       }
 
-      // Trip Window Pills (Full Week / Trip 1 Mon-Wed / Trip 2 Thu-Sun)
-      const tw = state.tripWindow || 'ALL';
+      // Partial-Week Day Toggles (Mon..Sun) + Include Staples Checkbox
+      const activeDaySet = new Set(tripWin.days);
+      const weekKey = getCurrentWeekKey();
+      const todayISO = getTodayISO();
+      const todayIdx = DAYS.findIndex((_, idx) => getDayISO(weekKey, idx) === todayISO);
+      const daysBar = document.getElementById('shop-days-bar');
+      if (daysBar) {
+        daysBar.innerHTML = `<span class="text-[11px] text-muted font-medium mr-0.5">Shop days:</span>` + DAYS.map((d, idx) => {
+          const on = activeDaySet.has(d);
+          const isToday = idx === todayIdx;
+          return `<button type="button" onclick="toggleShopDay('${d}')" class="px-2 py-0.5 rounded-md font-medium cursor-pointer text-[11px] transition-opacity ${on ? 'tab-active' : 'pill-inactive opacity-45 line-through'}" title="${DAY_NAMES[d]} (${getDateForDay(weekKey, idx)})${isToday ? ' · Today' : ''} — click to ${on ? 'exclude from' : 'include in'} shopping list">${d}${isToday ? '&#8226;' : ''}</button>`;
+        }).join('') + `
+          <label class="inline-flex items-center gap-1 text-[11px] text-muted cursor-pointer select-none ml-1.5 pl-1.5 border-l border-theme" title="Include Weekly Household Fruit &amp; Snack Staples, Baking Prep, and Manual Extras in this shopping trip">
+            <input type="checkbox" ${tripWin.includeStaples ? 'checked' : ''} onchange="toggleShopIncludeStaples(this.checked)" class="rounded cursor-pointer" />
+            <span>Staples &amp; baking</span>
+          </label>
+        `;
+      }
+
+      // Quick Partial-Week Presets (Full Week / From Today / From Tomorrow / Mon-Wed / Thu-Sun)
       const twBar = document.getElementById('trip-window-bar');
       if (twBar) {
-        twBar.innerHTML = TRIP_WINDOWS.map(t => `
-          <button type="button" onclick="setTripWindow('${t.id}')" class="px-2.5 py-1 rounded-md font-medium cursor-pointer shrink-0 ${tw === t.id ? 'tab-active' : 'tab-inactive'}">${t.label}</button>
+        const curKey = tripWin.days.join(',');
+        const fromTodayDays = DAYS.slice(todayIdx >= 0 ? todayIdx : 0).join(',');
+        const fromTmrwDays = (todayIdx >= 0 && todayIdx < DAYS.length - 1 ? DAYS.slice(todayIdx + 1) : todayIdx === DAYS.length - 1 ? ['Sun'] : DAYS.slice(1)).join(',');
+        const presets = [
+          { id: 'ALL', label: 'All 7d', match: tripWin.days.length === 7 },
+          ...(todayIdx > 0 ? [{ id: 'FROM_TODAY', label: `From ${DAYS[todayIdx]}`, match: curKey === fromTodayDays }] : []),
+          ...(todayIdx >= 0 && todayIdx < DAYS.length - 1 ? [{ id: 'FROM_TOMORROW', label: `From ${DAYS[todayIdx + 1]}`, match: curKey === fromTmrwDays }] : []),
+          { id: 'TRIP1', label: 'Mon–Wed', match: curKey === 'Mon,Tue,Wed' },
+          { id: 'TRIP2', label: 'Thu–Sun', match: curKey === 'Thu,Fri,Sat,Sun' }
+        ];
+        twBar.innerHTML = `<span class="text-[11px] text-muted mr-0.5">Quick:</span>` + presets.map(p => `
+          <button type="button" onclick="setShopDaysPreset('${p.id}')" class="px-2 py-0.5 rounded-md font-medium cursor-pointer shrink-0 text-[11px] ${p.match ? 'pill-active' : 'pill-inactive'}">${escapeHtml(p.label)}</button>
         `).join('');
       }
 
@@ -7971,22 +8063,30 @@ Whole Milk, 1 gal"></textarea>
       const remainingTotal = totalItems - checkedCount;
 
       document.getElementById('list-progress-badge').textContent = `${checkedCount}/${totalItems}`;
-      const displayEst = Math.max(0, sum.totalEstimatedCost - optimizerStats.activeSavings);
-      document.getElementById('list-cost-badge').textContent = `Est. ~${formatMoneyShort(displayEst)}`;
+      const displayEst = tripWin.isPartial
+        ? optimizerStats.currentAssignedCost
+        : Math.max(0, sum.totalEstimatedCost - optimizerStats.activeSavings);
+      document.getElementById('list-cost-badge').textContent = tripWin.isPartial
+        ? `Cart ~${formatMoneyShort(displayEst)} (${tripWin.label})`
+        : `Est. ~${formatMoneyShort(displayEst)}`;
       document.getElementById('list-progress-bar').style.width = `${totalItems ? Math.round((checkedCount / totalItems) * 100) : 0}%`;
       document.getElementById('onhand-hidden-count').textContent = hiddenOnHandCount > 0 ? `(${hiddenOnHandCount})` : '';
 
       const shopTabBadge = document.getElementById('shopping-count-badge');
       if (shopTabBadge) shopTabBadge.textContent = `(${remainingTotal})`;
       const shopWeekEl = document.getElementById('shop-week-label');
-      if (shopWeekEl) shopWeekEl.textContent = `Week of ${formatWeekRange(getCurrentWeekKey())}`;
+      if (shopWeekEl) {
+        shopWeekEl.textContent = tripWin.isPartial
+          ? `Week of ${formatWeekRange(weekKey)} · Shopping: ${tripWin.label}`
+          : `Week of ${formatWeekRange(weekKey)} · Full Week`;
+      }
 
       const fabTxt = document.getElementById('mobile-shop-fab-text');
       if (fabTxt) fabTxt.textContent = `Shopping List (${remainingTotal} left · ~${formatMoneyShort(displayEst)})`;
 
       const body = document.getElementById('shopping-list-body');
       if (totalItems === 0) {
-        body.innerHTML = `<div class="lg:col-span-2 text-center py-10 text-muted text-xs">${hiddenOnHandCount > 0 ? 'All needed items for this trip/store are already on hand! Uncheck "Hide on-hand" or switch filter.' : 'No items in this trip/store view yet.'}</div>`;
+        body.innerHTML = `<div class="lg:col-span-2 text-center py-10 text-muted text-xs">${hiddenOnHandCount > 0 ? 'All needed items for the selected days/store are already on hand! Uncheck "Hide on-hand" or switch filter.' : 'No items for the selected days/store yet — toggle days on above or add meals.'}</div>`;
         return;
       }
 
@@ -8690,7 +8790,76 @@ Whole Milk, 1 gal"></textarea>
     function setInventorySubtab(s) { state.inventorySubtab = s; renderInventorySection(); saveState(); }
     function setInventoryZone(z) { state.inventoryZoneFilter = z; renderInventory(); saveState(); }
     function setStoreFilter(f) { state.storeFilter = f; renderShoppingList(); saveState(); }
-    function setTripWindow(tw) { state.tripWindow = tw; renderShoppingList(); saveState(); }
+    function setTripWindow(tw) { setShopDaysPreset(tw); }
+
+    function toggleShopDay(day) {
+      if (!DAYS.includes(day)) return;
+      const week = getCurrentWeekData();
+      const curWin = getActiveShopWindow(week);
+      const next = new Set(curWin.days);
+      const turningOn = !next.has(day);
+      if (turningOn) next.add(day);
+      else next.delete(day);
+      week.shopDays = DAYS.filter(d => next.has(d));
+      if (typeof week.shopIncludeStaples !== 'boolean') week.shopIncludeStaples = curWin.includeStaples;
+      state.tripWindow = getActiveShopWindow(week).id;
+      saveState();
+      renderAll();
+      showToast(`${DAY_NAMES[day]} ${turningOn ? 'included in' : 'skipped from'} shopping list (${formatActiveShopDaysLabel(week.shopDays)})`);
+    }
+
+    function setShopDaysPreset(preset) {
+      const week = getCurrentWeekData();
+      const weekKey = getCurrentWeekKey();
+      const todayISO = getTodayISO();
+      let todayIdx = DAYS.findIndex((_, idx) => getDayISO(weekKey, idx) === todayISO);
+      let days = [...DAYS];
+      let includeStaples = true;
+
+      if (preset === 'ALL') {
+        days = [...DAYS];
+        includeStaples = true;
+      } else if (preset === 'TRIP1') {
+        days = ['Mon', 'Tue', 'Wed'];
+        includeStaples = true;
+      } else if (preset === 'TRIP2') {
+        days = ['Thu', 'Fri', 'Sat', 'Sun'];
+        includeStaples = false;
+      } else if (preset === 'FROM_TODAY') {
+        const startIdx = todayIdx >= 0 ? todayIdx : 0;
+        days = DAYS.slice(startIdx);
+        includeStaples = true;
+      } else if (preset === 'FROM_TOMORROW') {
+        if (todayIdx >= 0 && todayIdx < DAYS.length - 1) {
+          days = DAYS.slice(todayIdx + 1);
+        } else if (todayIdx === DAYS.length - 1) {
+          days = ['Sun'];
+        } else {
+          days = DAYS.slice(1);
+        }
+        includeStaples = true;
+      } else if (preset === 'NONE') {
+        days = [];
+        includeStaples = true;
+      }
+
+      week.shopDays = days;
+      week.shopIncludeStaples = includeStaples;
+      state.tripWindow = getActiveShopWindow(week).id;
+      saveState();
+      renderAll();
+      showToast(`Shopping list set to: ${formatActiveShopDaysLabel(days)}`);
+    }
+
+    function toggleShopIncludeStaples(checked) {
+      const week = getCurrentWeekData();
+      const curWin = getActiveShopWindow(week);
+      if (!Array.isArray(week.shopDays)) week.shopDays = [...curWin.days];
+      week.shopIncludeStaples = !!checked;
+      saveState();
+      renderAll();
+    }
+
     function setRecipeCategory(c) { state.recipeCategoryFilter = c; renderRecipes(); }
     function shiftWeek(d) { state.weekOffset = (state.weekOffset || 0) + d; renderAll(); }
     function jumpToCurrentWeek() { state.weekOffset = 0; renderAll(); }
@@ -10288,7 +10457,7 @@ Whole Milk, 1 gal"></textarea>
     }
 
     function optimizeShoppingStores(closeAfter = false) {
-      const { allItems } = buildShoppingList('ALL');
+      const { allItems } = buildShoppingList();
       if (!state.storeOverrides) state.storeOverrides = {};
       let moved = 0;
       for (const it of allItems) {
@@ -10302,18 +10471,18 @@ Whole Milk, 1 gal"></textarea>
       renderAll();
       if (closeAfter) closeModal('modal-weekly-sales');
       else if (!document.getElementById('modal-weekly-sales').classList.contains('hidden')) renderWeeklySalesModal();
-      const { optimizerStats, storeCounts } = buildShoppingList('ALL');
+      const { optimizerStats, storeCounts, tripWin } = buildShoppingList();
       const parts = STORES
         .filter(s => (storeCounts[s.id] || 0) > 0)
         .map(s => `${s.short}${s.modeTag ? ' ' + s.modeTag : ''} (${storeCounts[s.id]})`);
-      showToast(`Optimized! ${parts.join(' · ')} — est. ~${formatMoneyShort(optimizerStats.activeSavings)} saved!`);
+      showToast(`Optimized (${tripWin.label})! ${parts.join(' · ')} — est. ~${formatMoneyShort(optimizerStats.activeSavings)} saved!`);
     }
 
     function rollCostcoIntoOtherStores() {
       const remainingStores = getEnabledOptimizerStores().filter(id => id !== 'Costco');
       state.enabledOptimizerStores = remainingStores.length ? remainingStores : ['Wegmans'];
       state.includeCostco = false;
-      const { allItems } = buildShoppingList('ALL');
+      const { allItems } = buildShoppingList();
       if (!state.storeOverrides) state.storeOverrides = {};
       let moved = 0;
       for (const it of allItems) {
@@ -10335,7 +10504,7 @@ Whole Milk, 1 gal"></textarea>
         return;
       }
       state.enabledOptimizerStores = remainingStores;
-      const { allItems } = buildShoppingList('ALL');
+      const { allItems } = buildShoppingList();
       if (!state.storeOverrides) state.storeOverrides = {};
       let moved = 0;
       for (const it of allItems) {
@@ -10487,7 +10656,7 @@ Whole Milk, 1 gal"></textarea>
         }).join('');
       }
 
-      const { allItems, optimizerStats } = buildShoppingList('ALL');
+      const { allItems, optimizerStats, tripWin } = buildShoppingList();
       // Build dynamic preview split across active stores
       const bestCounts = {};
       STORES.forEach(s => { bestCounts[s.id] = 0; });
@@ -10510,10 +10679,10 @@ Whole Milk, 1 gal"></textarea>
 
       document.getElementById('ws-preview-banner').innerHTML = `
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="font-semibold text-main">Optimal Split (${enabledSet.size} stores):</span>
+          <span class="font-semibold text-main">Optimal Split (${escapeHtml(tripWin.label)} · ${enabledSet.size} stores):</span>
           ${previewBadges || '<span class="text-muted">No items on list yet</span>'}
         </div>
-        <div class="font-semibold text-accent tabular-nums">Est. Savings vs All-Giant: ~${formatMoneyShort(optimizerStats.potentialSavings)}/wk</div>
+        <div class="font-semibold text-accent tabular-nums">Est. Savings vs All-Giant: ~${formatMoneyShort(optimizerStats.potentialSavings)}</div>
       `;
 
       const sales = state.weeklySales || [];

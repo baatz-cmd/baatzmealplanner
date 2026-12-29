@@ -65,6 +65,8 @@
       return {
         meals,
         holidays: {},
+        shopDays: [...DAYS],
+        shopIncludeStaples: true,
         weekRecipes: {},
         baking: [],
         childLunches: defaultChildWeekLunches(),

@@ -154,13 +154,61 @@
       };
     }
 
+    function formatActiveShopDaysLabel(days) {
+      const ordered = DAYS.filter(d => days.includes(d));
+      if (ordered.length === 0) return 'No meal days (staples only)';
+      if (ordered.length === DAYS.length) return 'Full Week';
+      if (ordered.length === 1) return `${DAY_NAMES[ordered[0]]} only`;
+      // Check if contiguous range in Mon..Sun
+      const idxs = ordered.map(d => DAYS.indexOf(d));
+      let contiguous = true;
+      for (let i = 1; i < idxs.length; i++) {
+        if (idxs[i] !== idxs[i - 1] + 1) { contiguous = false; break; }
+      }
+      if (contiguous) {
+        return `${ordered[0]}–${ordered[ordered.length - 1]} (${ordered.length} days)`;
+      }
+      return `${ordered.join(', ')} (${ordered.length} days)`;
+    }
+
+    function getActiveShopWindow(week = null, overrideTripWindow = null) {
+      if (overrideTripWindow) {
+        const preset = TRIP_WINDOWS.find(t => t.id === overrideTripWindow) || TRIP_WINDOWS[0];
+        return {
+          ...preset,
+          isPartial: preset.days.length < DAYS.length
+        };
+      }
+      const wk = week || getCurrentWeekData();
+      let days;
+      let includeStaples;
+      if (Array.isArray(wk.shopDays)) {
+        days = DAYS.filter(d => wk.shopDays.includes(d));
+        includeStaples = wk.shopIncludeStaples !== false;
+      } else {
+        const legacy = TRIP_WINDOWS.find(t => t.id === (state.tripWindow || 'ALL')) || TRIP_WINDOWS[0];
+        days = [...legacy.days];
+        includeStaples = legacy.includeStaples;
+      }
+      const isAll = days.length === DAYS.length;
+      const isTrip1 = days.length === 3 && days.join(',') === 'Mon,Tue,Wed';
+      const isTrip2 = days.length === 4 && days.join(',') === 'Thu,Fri,Sat,Sun';
+      const id = isAll ? 'ALL' : isTrip1 ? 'TRIP1' : isTrip2 ? 'TRIP2' : 'CUSTOM';
+      return {
+        id,
+        label: formatActiveShopDaysLabel(days),
+        days,
+        includeStaples,
+        isPartial: !isAll
+      };
+    }
+
     function buildShoppingList(overrideTripWindow = null) {
       const week = getCurrentWeekData();
       const recipeMap = getCombinedRecipeLookup();
       const onHandSet = getOnHandSet();
       const agg = new Map();
-      const activeTripId = overrideTripWindow || state.tripWindow || 'ALL';
-      const tripWin = TRIP_WINDOWS.find(t => t.id === activeTripId) || TRIP_WINDOWS[0];
+      const tripWin = getActiveShopWindow(week, overrideTripWindow);
       const allowedDays = new Set(tripWin.days);
 
       function addToAgg(itemName, qty, unit, aisle, sourceLabel, preferredStore = null) {

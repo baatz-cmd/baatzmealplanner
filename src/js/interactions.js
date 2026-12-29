@@ -5,7 +5,76 @@
     function setInventorySubtab(s) { state.inventorySubtab = s; renderInventorySection(); saveState(); }
     function setInventoryZone(z) { state.inventoryZoneFilter = z; renderInventory(); saveState(); }
     function setStoreFilter(f) { state.storeFilter = f; renderShoppingList(); saveState(); }
-    function setTripWindow(tw) { state.tripWindow = tw; renderShoppingList(); saveState(); }
+    function setTripWindow(tw) { setShopDaysPreset(tw); }
+
+    function toggleShopDay(day) {
+      if (!DAYS.includes(day)) return;
+      const week = getCurrentWeekData();
+      const curWin = getActiveShopWindow(week);
+      const next = new Set(curWin.days);
+      const turningOn = !next.has(day);
+      if (turningOn) next.add(day);
+      else next.delete(day);
+      week.shopDays = DAYS.filter(d => next.has(d));
+      if (typeof week.shopIncludeStaples !== 'boolean') week.shopIncludeStaples = curWin.includeStaples;
+      state.tripWindow = getActiveShopWindow(week).id;
+      saveState();
+      renderAll();
+      showToast(`${DAY_NAMES[day]} ${turningOn ? 'included in' : 'skipped from'} shopping list (${formatActiveShopDaysLabel(week.shopDays)})`);
+    }
+
+    function setShopDaysPreset(preset) {
+      const week = getCurrentWeekData();
+      const weekKey = getCurrentWeekKey();
+      const todayISO = getTodayISO();
+      let todayIdx = DAYS.findIndex((_, idx) => getDayISO(weekKey, idx) === todayISO);
+      let days = [...DAYS];
+      let includeStaples = true;
+
+      if (preset === 'ALL') {
+        days = [...DAYS];
+        includeStaples = true;
+      } else if (preset === 'TRIP1') {
+        days = ['Mon', 'Tue', 'Wed'];
+        includeStaples = true;
+      } else if (preset === 'TRIP2') {
+        days = ['Thu', 'Fri', 'Sat', 'Sun'];
+        includeStaples = false;
+      } else if (preset === 'FROM_TODAY') {
+        const startIdx = todayIdx >= 0 ? todayIdx : 0;
+        days = DAYS.slice(startIdx);
+        includeStaples = true;
+      } else if (preset === 'FROM_TOMORROW') {
+        if (todayIdx >= 0 && todayIdx < DAYS.length - 1) {
+          days = DAYS.slice(todayIdx + 1);
+        } else if (todayIdx === DAYS.length - 1) {
+          days = ['Sun'];
+        } else {
+          days = DAYS.slice(1);
+        }
+        includeStaples = true;
+      } else if (preset === 'NONE') {
+        days = [];
+        includeStaples = true;
+      }
+
+      week.shopDays = days;
+      week.shopIncludeStaples = includeStaples;
+      state.tripWindow = getActiveShopWindow(week).id;
+      saveState();
+      renderAll();
+      showToast(`Shopping list set to: ${formatActiveShopDaysLabel(days)}`);
+    }
+
+    function toggleShopIncludeStaples(checked) {
+      const week = getCurrentWeekData();
+      const curWin = getActiveShopWindow(week);
+      if (!Array.isArray(week.shopDays)) week.shopDays = [...curWin.days];
+      week.shopIncludeStaples = !!checked;
+      saveState();
+      renderAll();
+    }
+
     function setRecipeCategory(c) { state.recipeCategoryFilter = c; renderRecipes(); }
     function shiftWeek(d) { state.weekOffset = (state.weekOffset || 0) + d; renderAll(); }
     function jumpToCurrentWeek() { state.weekOffset = 0; renderAll(); }

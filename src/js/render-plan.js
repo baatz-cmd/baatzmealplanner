@@ -933,12 +933,14 @@
       const week = getCurrentWeekData();
       const todayISO = getTodayISO();
       const recipeMap = getCombinedRecipeLookup();
+      const activeShopDaySet = new Set(getActiveShopWindow(week).days);
 
       document.getElementById('week-rows').innerHTML = DAYS.map((day, idx) => {
         const dateStr = getDateForDay(weekKey, idx);
         const isToday = getDayISO(weekKey, idx) === todayISO;
         const isWknd = day === 'Sat' || day === 'Sun';
         const isHoliday = !!week.holidays?.[day];
+        const inShop = activeShopDaySet.has(day);
         const dm = week.meals[day] || {
           Breakfast: { recipeId: '', customText: '', servings: 4, cook: 'Together' },
           Lunch: { recipeId: '', customText: '', servings: (isWknd || isHoliday) ? 4 : 1, cook: 'Alex' },
@@ -958,6 +960,14 @@
                          class="badge-pill text-xs px-1.5 py-0.5 rounded-md inline-flex items-center gap-1 cursor-pointer hover:opacity-80"
                          title="Click to mark ${DAY_NAMES[day]} as Holiday / No School (switches lunch to Family &amp; skips school boxes)">School day</button>`);
 
+        const shopDayBtn = inShop
+          ? `<button type="button" onclick="toggleShopDay('${day}')"
+                     class="badge-accent text-[11px] px-1.5 py-0.5 rounded-md font-medium inline-flex items-center gap-1 cursor-pointer hover:opacity-85"
+                     title="Included in shopping list — click to skip ${DAY_NAMES[day]} from groceries">&#128722; In Shop</button>`
+          : `<button type="button" onclick="toggleShopDay('${day}')"
+                     class="pill-inactive opacity-65 line-through text-[11px] px-1.5 py-0.5 rounded-md font-medium inline-flex items-center gap-1 cursor-pointer hover:opacity-90"
+                     title="Skipped from shopping list — click to include ${DAY_NAMES[day]} in groceries">&#128722; Skipped</button>`;
+
         return `
           <article class="surface-card rounded-xl p-2.5 md:p-3 grid grid-cols-1 md:grid-cols-12 gap-2 items-stretch ${isToday ? 'day-today' : ''}">
             <div class="md:col-span-2 flex md:flex-col justify-between md:px-1.5 border-b md:border-b-0 md:border-r border-card pb-2 md:pb-0 gap-1">
@@ -967,8 +977,9 @@
                   ${isToday ? `<span class="badge-accent text-xs px-1.5 py-0 rounded-full font-medium">Today</span>` : ''}
                 </div>
                 <div class="text-xs text-muted">${dateStr}</div>
-                <div class="mt-1">
+                <div class="mt-1 flex flex-wrap items-center gap-1">
                   ${dayBadgeBtn}
+                  ${shopDayBtn}
                 </div>
               </div>
               <div class="text-right md:text-left tabular-nums pt-0.5 md:pt-2 md:border-t md:border-theme">
