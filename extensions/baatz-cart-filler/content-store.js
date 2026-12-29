@@ -56,7 +56,21 @@
     if (hud) hud.remove();
   }
 
-  function renderHud({ storeLabel, index, total, item, quantity, brandHint, searchQuery = '', statusText, statusTone = 'info', matchedTitle = '', showManualControls = false }) {
+  function buildPageDebugSnapshot() {
+    const btns = queryAllDeep(document, 'button, input[type="submit"], [role="button"], a[class*="add" i]')
+      .filter(b => isVisible(b, true))
+      .slice(0, 12)
+      .map(b => ({
+        tag: b.tagName,
+        txt: (b.innerText || b.value || getDeepText(b) || '').replace(/\s+/g, ' ').trim().slice(0, 45),
+        aria: (b.getAttribute('aria-label') || '').slice(0, 55),
+        testId: b.getAttribute('data-testid') || b.getAttribute('data-qa') || '',
+        cls: (typeof b.className === 'string' ? b.className : '').slice(0, 55)
+      }));
+    return JSON.stringify({ url: location.href, title: document.title, visibleBtns: btns }, null, 2);
+  }
+
+  function renderHud({ storeLabel, index, total, item, quantity, brandHint, searchQuery = '', statusText, statusTone = 'info', matchedTitle = '', showManualControls = false, showDebugButton = false }) {
     const hud = ensureHud();
     const toneColors = {
       info: '#38bdf8',
@@ -89,6 +103,7 @@
         <button data-baatz-act="pause" style="background:#292524;color:#fbbf24;border:1px solid #44403c;border-radius:7px;padding:6px 9px;font-weight:600;cursor:pointer;font-size:11.5px;">⏸ Pause</button>
         <button data-baatz-act="stop" style="background:#292524;color:#f87171;border:1px solid #44403c;border-radius:7px;padding:6px 9px;font-weight:600;cursor:pointer;font-size:11.5px;">✕ Stop</button>
       </div>
+      ${showDebugButton ? `<div style="margin-top:6px;text-align:right;"><button data-baatz-act="debug" style="background:none;border:0;color:#a8a29e;font-size:10px;cursor:pointer;text-decoration:underline;padding:0;">📋 Copy page debug info</button></div>` : ''}
     `;
 
     const qInput = hud.querySelector('#baatz-hud-q');
@@ -103,12 +118,20 @@
     }
 
     hud.querySelectorAll('[data-baatz-act]').forEach(btn => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const act = btn.getAttribute('data-baatz-act');
         if (act === 'done') chrome.runtime.sendMessage({ type: 'MARK_CURRENT_ADDED_AND_NEXT' });
         else if (act === 'skip') chrome.runtime.sendMessage({ type: 'SKIP_CURRENT' });
         else if (act === 'pause') chrome.runtime.sendMessage({ type: 'PAUSE_RUN' });
         else if (act === 'research') triggerResearch();
+        else if (act === 'debug') {
+          try {
+            await navigator.clipboard.writeText(buildPageDebugSnapshot());
+            btn.textContent = '✓ Copied! Paste in chat';
+          } catch (_) {
+            btn.textContent = 'Could not copy';
+          }
+        }
         else if (act === 'stop') { removeHud(); chrome.runtime.sendMessage({ type: 'STOP_RUN' }); }
       };
     });
@@ -147,6 +170,21 @@
     return rect.width > 8 && rect.height > 8;
   }
 
+  function getDeepText(node) {
+    if (!node) return '';
+    if (node.nodeType === 3) return node.textContent || '';
+    if (node.nodeType !== 1 && node.nodeType !== 11) return '';
+    if (node.tagName === 'SCRIPT' || node.tagName === 'STYLE' || node.tagName === 'NOSCRIPT') return '';
+    let out = '';
+    if (node.shadowRoot) out += ' ' + getDeepText(node.shadowRoot);
+    const kids = node.childNodes || [];
+    for (const k of kids) {
+      out += ' ' + getDeepText(k);
+    }
+    if (!out.trim() && node.innerText) return node.innerText;
+    return out;
+  }
+
   function isAuthOrGatePage(storeId) {
     const url = location.href.toLowerCase();
     const text = (document.body?.innerText || '').slice(0, 4500);
@@ -163,18 +201,19 @@
     return false;
   }
 
-  const FORBIDDEN_BTN_RE = /\b(checkout|place order|buy now|subscribe|save for later|remove|delete|decrease|decrement|minus|subtract|wish ?list|registry|save to list|create list|favorites?|saved items)\b/i;
+  const FORBIDDEN_BTN_RE = /\b(checkout|place order|buy now|subscribe|save for later|remove|delete|decrease|decrement|minus|subtract|wish ?list|registry|save to list|create list|favorites?|saved items|filter|sort|clear|cancel|close|sign in|log in)\b/i;
 
   function classifyAddButton(b, storeId) {
     if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return null;
     const isAmzInput = storeId === 'Amazon Fresh' && (b.tagName === 'INPUT' || b.classList.contains('a-button-input'));
     if (!isVisible(b, isAmzInput)) return null;
 
-    const rawTxt = (b.innerText || b.value || '').replace(/\s+/g, ' ').trim();
+    const rawTxt = (b.innerText || b.value || getDeepText(b) || '').replace(/\s+/g, ' ').trim();
     const wrapTxt = isAmzInput ? (b.closest('.a-button')?.innerText || '').replace(/\s+/g, ' ').trim() : '';
     const txt = rawTxt || wrapTxt;
     const aria = (b.getAttribute('aria-label') || b.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
     const testId = (b.getAttribute('data-testid') || b.getAttribute('data-test') || b.getAttribute('data-qa') || '').toLowerCase();
+    const cls = typeof b.className === 'string' ? b.className.toLowerCase() : '';
     const nameAttr = (b.getAttribute('name') || '').toLowerCase();
     const combined = `${txt} ${aria}`;
 
@@ -187,9 +226,9 @@
         Boolean(b.closest('.component--add-to-cart-mini-form')) ||
         /^add\s+\d+\s*/i.test(aria) ||
         /\badd\b.*\b(cart|bag|order)\b/i.test(aria) ||
-        /^(\+\s*)?add(\s+to\s+cart)?$/i.test(txt);
+        /^(\+\s*)?add(\s+to\s+cart)?(\b|$)/i.test(txt);
       if (isWegAdd) {
-        return { btn: b, wegmansListMode: /\bto list\s*$/i.test(aria) };
+        return { btn: b, listOnlyMode: /\bto list\s*$/i.test(aria) };
       }
     }
 
@@ -198,38 +237,55 @@
       if (
         nameAttr.includes('submit.addtocart') ||
         /add to (fresh )?cart/i.test(aria) ||
-        /^add to (fresh )?cart$/i.test(txt) ||
+        /^add to (fresh )?cart(\b|$)/i.test(txt) ||
         testId.includes('add-to-cart') ||
         (b.getAttribute('data-csa-c-action') || '').toLowerCase().includes('add')
       ) {
-        return { btn: b, wegmansListMode: false };
+        return { btn: b, listOnlyMode: false };
       }
     }
 
     // 3. Costco Same-Day (sameday.costco.com): button with text "Add" and aria-label "Add 1 ct ..."
     if (storeId === 'Costco') {
-      if (/^add\s+\d+/i.test(aria) || /^(\+\s*)?add(\s+to\s+cart)?$/i.test(txt)) {
-        return { btn: b, wegmansListMode: false };
+      if (/^add\s+\d+/i.test(aria) || /^(\+\s*)?add(\s+to\s+cart)?(\b|$)/i.test(txt)) {
+        return { btn: b, listOnlyMode: false };
       }
     }
 
-    // 4. General resilient Add-to-Cart matcher (Giant #106 & fallback for all 4 stores)
+    // 4. Giant #106 (giantfood.com — handles Add to Cart, sr-only product suffixes, Shadow DOM & In-Store "Add to List" guard)
+    if (storeId === 'Giant') {
+      if (/^(\+\s*)?add\s+to\s+list(\b|$)/i.test(txt) || /\badd\b.*\bto\s+list\b/i.test(aria)) {
+        return { btn: b, listOnlyMode: true };
+      }
+      if (
+        /^(\+\s*)?add(\s+to\s+(cart|bag|order))?(\b|$)/i.test(txt) ||
+        /\badd\b.*\b(cart|bag|order)\b/i.test(aria) ||
+        /^add\b/i.test(aria) ||
+        testId.includes('add') ||
+        /add[-_]?to[-_]?cart|add[-_]?btn|add[-_]?button|product.*add/i.test(cls)
+      ) {
+        return { btn: b, listOnlyMode: false };
+      }
+    }
+
+    // 5. General resilient Add-to-Cart matcher (fallback across all 4 stores, tolerating sr-only text after "Add to Cart")
     if (
-      /^(\+\s*)?add(\s+to\s+(fresh\s+)?cart)?$/i.test(txt) ||
-      /\badd\b.*\bcart\b/i.test(aria) ||
+      /^(\+\s*)?add(\s+to\s+(fresh\s+)?(cart|bag|order))?(\b|$)/i.test(txt) ||
+      /\badd\b.*\b(cart|bag|order)\b/i.test(aria) ||
       /^add\s+\d*\s*/i.test(aria) ||
       testId.includes('add-to-cart') ||
       testId === 'add-button' ||
       testId.includes('add_to_cart') ||
-      testId.includes('atc')
+      testId.includes('atc') ||
+      /add[-_]?to[-_]?cart/i.test(cls)
     ) {
-      return { btn: b, wegmansListMode: false };
+      return { btn: b, listOnlyMode: false };
     }
     return null;
   }
 
   function findAddButtonInCard(card, storeId) {
-    const buttons = queryAllDeep(card, 'button, input[type="submit"], input.a-button-input, a[role="button"], [role="button"]');
+    const buttons = queryAllDeep(card, 'button, input[type="submit"], input.a-button-input, a[role="button"], [role="button"], a[class*="add" i]');
     for (const b of buttons) {
       const hit = classifyAddButton(b, storeId);
       if (hit) return hit;
@@ -246,24 +302,27 @@
       const t = (el.querySelector('h3[data-testid="-baseHeading"], h3.global--card-title, h3, [class*="product-name"]')?.innerText || '').replace(/\s+/g, ' ').trim();
       if (t) return t;
     }
-    const titleEl = el.querySelector(
-      'h2, h3, h4, [data-testid*="title"], [data-testid*="name"], [data-qa*="title"], [data-qa*="name"], [class*="product-name"], [class*="product-title"], [class*="item-name"], [class*="card-title"], a[href*="/product"], a[href*="/products/"], a[href*="/dp/"]'
+    const titleEls = queryAllDeep(
+      el,
+      'h2, h3, h4, [data-testid*="title"], [data-testid*="name"], [data-qa*="title"], [data-qa*="name"], [class*="product-name"], [class*="product-title"], [class*="product_name"], [class*="item-name"], [class*="card-title"], a[href*="/groceries/"], a[href*="/product"], a[href*="/products/"], a[href*="/dp/"]'
     );
-    let title = (titleEl?.innerText || '').replace(/\s+/g, ' ').trim();
-    if (!title) {
-      const lines = (el.innerText || '')
-        .split('\n')
-        .map(s => s.trim())
-        .filter(s => s.length >= 4 && !/^\$[\d.]+/.test(s) && !/^(\+\s*)?add\b/i.test(s) && !/^(sponsored|sale|save|out of stock)$/i.test(s));
-      title = lines[0] || '';
+    for (const te of titleEls) {
+      const candidate = (te.innerText || getDeepText(te) || '').replace(/\s+/g, ' ').trim();
+      if (candidate && candidate.length >= 3 && !/^\$[\d.]+/.test(candidate) && !/^(\+\s*)?add\b/i.test(candidate)) {
+        return candidate;
+      }
     }
-    return title;
+    const rawLines = (el.innerText || getDeepText(el) || '')
+      .split(/\n+/)
+      .map(s => s.replace(/\s+/g, ' ').trim())
+      .filter(s => s.length >= 4 && !/^\$[\d.]+/.test(s) && !/^(\+\s*)?add\b/i.test(s) && !/^(sponsored|sale|save|out of stock|pickup|delivery|in store|snap|ebt)$/i.test(s));
+    return rawLines[0] || '';
   }
 
   function buildCandidateFromCard(el, storeId, index, preMatchedAdd = null) {
     if (!isVisible(el)) return null;
     const rect = el.getBoundingClientRect();
-    if (rect.height > 780 || rect.width > 980 || rect.width < 90 || rect.height < 60) return null;
+    if (rect.height > 780 || rect.width > 1350 || rect.width < 90 || rect.height < 55) return null;
 
     const addHit = preMatchedAdd || findAddButtonInCard(el, storeId);
     if (!addHit) return null;
@@ -271,14 +330,14 @@
     const title = extractTitleFromCard(el, storeId);
     if (!title || title.length < 3) return null;
 
-    const cardText = (el.innerText || '').replace(/\s+/g, ' ').trim();
+    const cardText = (el.innerText || getDeepText(el) || '').replace(/\s+/g, ' ').trim();
     const priceMatch = cardText.match(/\$\d+(?:\.\d{2})?/);
-    const isSponsored = el.classList.contains('AdHolder') || /\bsponsored\b/i.test(cardText.slice(0, 140));
+    const isSponsored = (el.classList && el.classList.contains('AdHolder')) || /\bsponsored\b/i.test(cardText.slice(0, 140));
 
     return {
       el,
       addBtn: addHit.btn,
-      wegmansListMode: Boolean(addHit.wegmansListMode),
+      listOnlyMode: Boolean(addHit.listOnlyMode),
       title,
       price: priceMatch ? priceMatch[0] : '',
       cardText,
@@ -312,7 +371,7 @@
     } else if (storeId === 'Wegmans') {
       nodes = Array.from(document.querySelectorAll('div.component--product-tile, ul.product-grid > li, [data-testid*="product-card"], [data-test*="product"], .product-card, article'));
     } else if (storeId === 'Giant') {
-      nodes = queryAllDeep(document, '[data-qa*="product-tile"], [data-testid*="product-tile"], [data-testid*="product-card"], [class*="product-tile"], [class*="product-card"], .product-grid-cell, article');
+      nodes = queryAllDeep(document, '[data-qa*="product-tile"], [data-testid*="product-tile"], [data-testid*="product-card"], [class*="product-tile"], [class*="product-card"], [class*="product-grid-cell"], [class*="product-cell"], li[class*="product"], article');
     }
 
     const seen = new Set();
@@ -330,20 +389,20 @@
     // Universal Button-First Fallback: if store-specific card selectors miss (e.g. site redesign or Shadow DOM),
     // find all Add-to-Cart buttons and walk up to their enclosing product card container.
     if (candidates.length === 0) {
-      const allBtns = queryAllDeep(document, 'button, input[type="submit"], input.a-button-input, [role="button"]');
+      const allBtns = queryAllDeep(document, 'button, input[type="submit"], input.a-button-input, [role="button"], a[class*="add" i], a[aria-label*="add" i]');
       for (const b of allBtns) {
         const hit = classifyAddButton(b, storeId);
         if (!hit) continue;
         let cur = getParentCrossingShadow(b);
         let chosenCard = null;
-        for (let depth = 0; cur && depth < 8; depth++) {
+        for (let depth = 0; cur && depth < 11; depth++) {
           const rect = cur.getBoundingClientRect ? cur.getBoundingClientRect() : null;
-          if (rect && rect.width >= 110 && rect.width <= 960 && rect.height >= 70 && rect.height <= 760) {
+          if (rect && rect.width >= 110 && rect.width <= 1350 && rect.height >= 60 && rect.height <= 780) {
             const title = extractTitleFromCard(cur, storeId);
             if (title && title.length >= 3) {
               chosenCard = cur;
-              // Prefer the first container that looks like a full tile (>= 160px tall or has price)
-              if (rect.height >= 150 || /\$\d/.test(cur.innerText || '')) break;
+              // Prefer the first container that looks like a full tile (>= 150px tall or has price)
+              if (rect.height >= 150 || /\$\d/.test(cur.innerText || getDeepText(cur) || '')) break;
             }
           }
           cur = getParentCrossingShadow(cur);
@@ -408,20 +467,22 @@
         storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
         statusText: '0 addable products found — try simpler words below, or add manually & click ✓ Added — Next →',
         statusTone: 'warn',
-        showManualControls: true
+        showManualControls: true,
+        showDebugButton: true
       });
       return { status: 'not_found', cardsCount: 0, reason: `No addable products found for "${activeQuery}"` };
     }
 
-    // Wegmans safety check: if site is set to "In Store", buttons say "... to list" instead of Pickup Cart
-    if (storeId === 'Wegmans' && cards.every(c => c.wegmansListMode)) {
+    // In-Store / List-only safety check (Wegmans & Giant show "Add to List" instead of "Add to Cart" when set to In-Store)
+    if ((storeId === 'Wegmans' || storeId === 'Giant') && cards.every(c => c.listOnlyMode)) {
+      const modeHint = storeId === 'Wegmans' ? 'Curbside Pickup' : 'Pickup or Delivery';
       renderHud({
         storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
-        statusText: 'Wegmans is set to "In Store" (adds to List, not Cart). Switch top bar to Curbside Pickup, then click Resume!',
+        statusText: `${storeId} is set to "In-Store" (adds to List, not Cart). Switch top bar to ${modeHint}, then click Resume!`,
         statusTone: 'warn',
         showManualControls: true
       });
-      return { status: 'auth_required', cardsCount: cards.length, reason: 'Wegmans is in "In Store" mode — switch to Curbside Pickup then click Resume' };
+      return { status: 'auth_required', cardsCount: cards.length, reason: `${storeId} is in "In-Store" mode — switch to ${modeHint} then click Resume` };
     }
 
     const scored = cards.map(c => ({

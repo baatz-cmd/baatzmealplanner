@@ -102,7 +102,7 @@
     [/^shredded green cabbage$/i, 'green cabbage'],
     [/^fresh basil leaves$/i, 'fresh basil'],
     [/^fresh berries$/i, 'strawberries'],
-    [/^mixed salad greens$/i, 'spring mix salad'],
+    [/^mixed salad greens$/i, 'spring mix'],
     [/^frozen berry blend$/i, 'frozen mixed berries'],
     [/^dried spices & seasonings$/i, 'italian seasoning'],
     [/^assorted sprinkles$/i, 'rainbow sprinkles'],
