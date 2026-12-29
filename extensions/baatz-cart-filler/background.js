@@ -6,7 +6,7 @@
 importScripts('stores.js');
 
 const STORAGE_KEY = 'baatzCartSession';
-const { SUPPORTED_STORES, STORE_ORDER, normalizeStoreId, cleanSearchQuery } = self.BAATZ_STORES;
+const { SUPPORTED_STORES, STORE_ORDER, normalizeStoreId, cleanSearchQuery, shortenSearchQuery } = self.BAATZ_STORES;
 
 function defaultSession() {
   return {
@@ -174,46 +174,71 @@ async function processNextInQueue() {
   const entry = list[nextIdx];
   entry.status = 'working';
   entry.reason = '';
-  const query = cleanSearchQuery(entry.item, entry.brandHint);
-  session.statusMessage = `Searching ${storeCfg.short} (${nextIdx + 1}/${list.length}): ${entry.item}`;
-  await saveSession(session);
-
-  const searchUrl = storeCfg.searchUrl(query);
-  const tabId = await ensureShoppingTab(session, searchUrl);
-  await saveSession(session);
-  await waitForTabComplete(tabId, 20000);
-
-  // Re-read session in case user paused or stopped during navigation
-  const fresh = await getSession();
-  if (fresh.status !== 'running' || fresh.currentIndex !== nextIdx) return;
-
-  // Inject store helper + automation content script cleanly
-  try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['stores.js', 'content-store.js'] });
-  } catch (err) {
-    fresh.status = 'paused';
-    fresh.stores[storeId][nextIdx].status = 'needs_review';
-    fresh.stores[storeId][nextIdx].reason = 'Could not access store tab (make sure page loaded cleanly).';
-    fresh.statusMessage = `Paused on ${entry.item}: could not inject helper.`;
-    await saveSession(fresh);
-    return;
+  const initialQuery = (entry.customQuery || '').trim() || cleanSearchQuery(entry.item, entry.brandHint, storeId);
+  const tryQueries = [initialQuery];
+  if (!entry.customQuery) {
+    const shorter = shortenSearchQuery(initialQuery);
+    if (shorter && shorter.toLowerCase() !== initialQuery.toLowerCase()) {
+      tryQueries.push(shorter);
+    }
   }
+  entry.customQuery = '';
 
-  let result;
-  try {
-    result = await chrome.tabs.sendMessage(tabId, {
-      type: 'PROCESS_ITEM',
-      storeId,
-      storeLabel: storeCfg.label,
-      index: nextIdx,
-      total: list.length,
-      item: entry.item,
-      quantity: entry.quantity,
-      brandHint: entry.brandHint,
-      mode: fresh.mode
-    });
-  } catch (err) {
-    result = { status: 'needs_review', reason: 'Page navigated or reloaded before matching completed.' };
+  let result = null;
+  let usedQuery = initialQuery;
+
+  for (let attempt = 0; attempt < tryQueries.length; attempt++) {
+    usedQuery = tryQueries[attempt];
+    session.statusMessage = attempt === 0
+      ? `Searching ${storeCfg.short} (${nextIdx + 1}/${list.length}): "${usedQuery}"`
+      : `Retrying simpler search on ${storeCfg.short}: "${usedQuery}"`;
+    await saveSession(session);
+
+    const searchUrl = storeCfg.searchUrl(usedQuery);
+    const tabId = await ensureShoppingTab(session, searchUrl);
+    await saveSession(session);
+    await waitForTabComplete(tabId, 18000);
+
+    // Re-read session in case user paused or stopped during navigation
+    const fresh = await getSession();
+    if (fresh.status !== 'running' || fresh.currentIndex !== nextIdx) return;
+
+    // Inject store helper + automation content script cleanly
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: ['stores.js', 'content-store.js'] });
+    } catch (err) {
+      fresh.status = 'paused';
+      fresh.stores[storeId][nextIdx].status = 'needs_review';
+      fresh.stores[storeId][nextIdx].reason = 'Could not access store tab (make sure page loaded cleanly).';
+      fresh.statusMessage = `Paused on ${entry.item}: could not inject helper.`;
+      await saveSession(fresh);
+      return;
+    }
+
+    try {
+      result = await chrome.tabs.sendMessage(tabId, {
+        type: 'PROCESS_ITEM',
+        storeId,
+        storeLabel: storeCfg.label,
+        index: nextIdx,
+        total: list.length,
+        item: entry.item,
+        quantity: entry.quantity,
+        brandHint: entry.brandHint,
+        searchQuery: usedQuery,
+        mode: fresh.mode
+      });
+    } catch (err) {
+      result = { status: 'needs_review', reason: 'Page navigated or reloaded before matching completed.' };
+    }
+
+    // Stop retrying if added, auth_required, or guided mode
+    if (!result || result.status === 'added' || result.status === 'auth_required' || fresh.mode === 'guided') {
+      break;
+    }
+    // Only auto-retry with shorter query if 0 cards or low confidence
+    const shouldRetry = attempt + 1 < tryQueries.length && (result.status === 'not_found' || (result.status === 'needs_review' && (result.score || 0) < 24));
+    if (!shouldRetry) break;
   }
 
   const latest = await getSession();
@@ -235,16 +260,16 @@ async function processNextInQueue() {
     targetItem.status = 'pending';
     targetItem.reason = result.reason || 'Sign-in required';
     latest.status = 'paused';
-    latest.statusMessage = `Paused: Sign into ${storeCfg.label} in the open tab, then click Resume.`;
+    latest.statusMessage = `Paused: ${result.reason || `Sign into ${storeCfg.label} in the open tab, then click Resume.`}`;
     await saveSession(latest);
   } else {
-    // Guided mode, low-confidence match, or not found -> pause cleanly on tab so user can pick & hit "✓ Added — Next →"
+    // Guided mode, low-confidence match, or not found -> pause cleanly on tab so user can pick or edit search in HUD
     targetItem.status = result?.status === 'not_found' ? 'not_found' : 'needs_review';
     targetItem.matchedTitle = result?.matchedTitle || '';
     targetItem.matchedPrice = result?.matchedPrice || '';
-    targetItem.reason = result?.reason || 'Needs quick manual selection';
+    targetItem.reason = result?.reason || `Needs quick selection ("${usedQuery}")`;
     latest.status = 'waiting_user';
-    latest.statusMessage = `Waiting on "${targetItem.item}": pick on store page & click ✓ Added — Next → (or Skip).`;
+    latest.statusMessage = `Waiting on "${targetItem.item}": pick on store page (or try simpler search in HUD) & click ✓ Added — Next →.`;
     await saveSession(latest);
   }
 }
@@ -461,7 +486,24 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (idx >= 0 && list[idx]) {
         list[idx].status = 'pending';
         list[idx].reason = '';
+        list[idx].customQuery = '';
         session.currentIndex = idx;
+        session.status = 'running';
+        await saveSession(session);
+        processNextInQueue();
+      }
+      return sendResponse({ ok: true, session });
+    }
+
+    if (msg.type === 'RETRY_WITH_QUERY') {
+      const session = await getSession();
+      const list = session.stores[session.activeStore] || [];
+      const idx = session.currentIndex;
+      const customQ = String(msg.query || '').trim();
+      if (idx >= 0 && list[idx] && customQ) {
+        list[idx].status = 'pending';
+        list[idx].reason = '';
+        list[idx].customQuery = customQ;
         session.status = 'running';
         await saveSession(session);
         processNextInQueue();

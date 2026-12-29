@@ -56,7 +56,7 @@
     if (hud) hud.remove();
   }
 
-  function renderHud({ storeLabel, index, total, item, quantity, brandHint, statusText, statusTone = 'info', matchedTitle = '', showManualControls = false }) {
+  function renderHud({ storeLabel, index, total, item, quantity, brandHint, searchQuery = '', statusText, statusTone = 'info', matchedTitle = '', showManualControls = false }) {
     const hud = ensureHud();
     const toneColors = {
       info: '#38bdf8',
@@ -74,10 +74,16 @@
       <div style="font-size:13px;font-weight:600;color:#fafaf9;margin-bottom:2px;">
         ${quantity ? `<span style="color:#86efac;">${escapeHtml(quantity)}</span> ` : ''}${escapeHtml(item)}
       </div>
-      ${brandHint ? `<div style="font-size:11px;color:#a8a29e;margin-bottom:4px;">Hint: ${escapeHtml(brandHint)}</div>` : ''}
+      ${searchQuery ? `<div style="font-size:10.5px;color:#a8a29e;margin-bottom:3px;">Search: "${escapeHtml(searchQuery)}"${brandHint ? ` · Pref: ${escapeHtml(brandHint.slice(0, 32))}` : ''}</div>` : (brandHint ? `<div style="font-size:11px;color:#a8a29e;margin-bottom:4px;">Hint: ${escapeHtml(brandHint)}</div>` : '')}
       <div style="font-size:11.5px;color:${accent};font-weight:600;margin-top:4px;">${escapeHtml(statusText)}</div>
       ${matchedTitle ? `<div style="font-size:11px;color:#d6d3d1;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(matchedTitle)}">Match: ${escapeHtml(matchedTitle)}</div>` : ''}
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
+      ${showManualControls ? `
+        <div style="display:flex;gap:5px;margin-top:8px;">
+          <input id="baatz-hud-q" type="text" value="${escapeHtml(searchQuery || item)}" placeholder="Try simpler search..." style="flex:1;min-width:0;background:#292524;color:#fafaf9;border:1px solid #44403c;border-radius:6px;padding:5px 7px;font-size:11px;outline:none;" />
+          <button data-baatz-act="research" style="background:#0369a1;color:#fff;border:0;border-radius:6px;padding:5px 9px;font-weight:600;cursor:pointer;font-size:11px;white-space:nowrap;">🔍 Try</button>
+        </div>
+      ` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
         ${showManualControls ? `<button data-baatz-act="done" style="flex:1;background:#2c6e49;color:#fff;border:0;border-radius:7px;padding:6px 10px;font-weight:600;cursor:pointer;font-size:11.5px;">✓ Added — Next →</button>` : ''}
         <button data-baatz-act="skip" style="background:#292524;color:#e7e5e4;border:1px solid #44403c;border-radius:7px;padding:6px 10px;font-weight:600;cursor:pointer;font-size:11.5px;">⏭ Skip</button>
         <button data-baatz-act="pause" style="background:#292524;color:#fbbf24;border:1px solid #44403c;border-radius:7px;padding:6px 9px;font-weight:600;cursor:pointer;font-size:11.5px;">⏸ Pause</button>
@@ -85,12 +91,24 @@
       </div>
     `;
 
+    const qInput = hud.querySelector('#baatz-hud-q');
+    const triggerResearch = () => {
+      const q = (qInput?.value || '').trim();
+      if (q) chrome.runtime.sendMessage({ type: 'RETRY_WITH_QUERY', query: q });
+    };
+    if (qInput) {
+      qInput.onkeydown = e => {
+        if (e.key === 'Enter') { e.preventDefault(); triggerResearch(); }
+      };
+    }
+
     hud.querySelectorAll('[data-baatz-act]').forEach(btn => {
       btn.onclick = () => {
         const act = btn.getAttribute('data-baatz-act');
         if (act === 'done') chrome.runtime.sendMessage({ type: 'MARK_CURRENT_ADDED_AND_NEXT' });
         else if (act === 'skip') chrome.runtime.sendMessage({ type: 'SKIP_CURRENT' });
         else if (act === 'pause') chrome.runtime.sendMessage({ type: 'PAUSE_RUN' });
+        else if (act === 'research') triggerResearch();
         else if (act === 'stop') { removeHud(); chrome.runtime.sendMessage({ type: 'STOP_RUN' }); }
       };
     });
@@ -364,10 +382,11 @@
   }
 
   async function processItem(msg) {
-    const { storeId, storeLabel, index, total, item, quantity, brandHint, mode } = msg;
+    const { storeId, storeLabel, index, total, item, quantity, brandHint, mode, searchQuery = '' } = msg;
+    const activeQuery = searchQuery || window.BAATZ_STORES.cleanSearchQuery(item, brandHint, storeId);
 
     renderHud({
-      storeLabel, index, total, item, quantity, brandHint,
+      storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
       statusText: 'Scanning store results...',
       statusTone: 'info'
     });
@@ -376,38 +395,38 @@
 
     if (authRequired) {
       renderHud({
-        storeLabel, index, total, item, quantity, brandHint,
+        storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
         statusText: 'Sign-in, location, or verification required — complete in this tab, then click Resume in popup',
         statusTone: 'warn',
         showManualControls: true
       });
-      return { status: 'auth_required', reason: 'Store sign-in, location, or verification page detected' };
+      return { status: 'auth_required', cardsCount: 0, reason: 'Store sign-in, location, or verification page detected' };
     }
 
     if (!cards.length) {
       renderHud({
-        storeLabel, index, total, item, quantity, brandHint,
-        statusText: 'No addable products found — search manually & click ✓ Added — Next → (or Skip)',
+        storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
+        statusText: '0 addable products found — try simpler words below, or add manually & click ✓ Added — Next →',
         statusTone: 'warn',
         showManualControls: true
       });
-      return { status: 'not_found', reason: 'No matching in-stock product cards found on search page' };
+      return { status: 'not_found', cardsCount: 0, reason: `No addable products found for "${activeQuery}"` };
     }
 
     // Wegmans safety check: if site is set to "In Store", buttons say "... to list" instead of Pickup Cart
     if (storeId === 'Wegmans' && cards.every(c => c.wegmansListMode)) {
       renderHud({
-        storeLabel, index, total, item, quantity, brandHint,
+        storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
         statusText: 'Wegmans is set to "In Store" (adds to List, not Cart). Switch top bar to Curbside Pickup, then click Resume!',
         statusTone: 'warn',
         showManualControls: true
       });
-      return { status: 'auth_required', reason: 'Wegmans is in "In Store" mode — switch to Curbside Pickup then click Resume' };
+      return { status: 'auth_required', cardsCount: cards.length, reason: 'Wegmans is in "In Store" mode — switch to Curbside Pickup then click Resume' };
     }
 
     const scored = cards.map(c => ({
       ...c,
-      score: window.BAATZ_STORES.scoreProductCandidate(item, brandHint, c)
+      score: window.BAATZ_STORES.scoreProductCandidate(activeQuery, brandHint, c)
     })).sort((a, b) => b.score - a.score);
 
     const best = scored[0];
@@ -415,30 +434,32 @@
     if (mode === 'guided') {
       if (best && best.score > 0) highlightCard(best.el, '#f59e0b');
       renderHud({
-        storeLabel, index, total, item, quantity, brandHint,
-        statusText: 'Guided mode: click Add to Cart on your preferred product, then click ✓ Added — Next →',
+        storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
+        statusText: `Guided mode (${cards.length} results): click Add to Cart, then ✓ Added — Next →`,
         statusTone: 'warn',
         matchedTitle: best ? `${best.title}${best.price ? ' · ' + best.price : ''}` : '',
         showManualControls: true
       });
-      return { status: 'needs_review', matchedTitle: best?.title || '', matchedPrice: best?.price || '', reason: 'Guided mode — waiting for your pick' };
+      return { status: 'needs_review', cardsCount: cards.length, score: best?.score || 0, matchedTitle: best?.title || '', matchedPrice: best?.price || '', reason: 'Guided mode — waiting for your pick' };
     }
 
     // Semi-auto mode: require a solid confidence score (>= 24) before clicking Add to Cart
     if (!best || best.score < 24) {
       if (best) highlightCard(best.el, '#f59e0b');
       renderHud({
-        storeLabel, index, total, item, quantity, brandHint,
-        statusText: 'Low match confidence — pick manually & click ✓ Added — Next → (or Skip)',
+        storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
+        statusText: `Low match (${cards.length} scanned) — pick manually or try simpler search below`,
         statusTone: 'warn',
         matchedTitle: best ? `${best.title}${best.price ? ' · ' + best.price : ''}` : '',
         showManualControls: true
       });
       return {
         status: 'needs_review',
+        cardsCount: cards.length,
+        score: best ? best.score : 0,
         matchedTitle: best?.title || '',
         matchedPrice: best?.price || '',
-        reason: `Low confidence (${best ? best.score : 0}) — paused for your review`
+        reason: `Low confidence (${best ? best.score : 0}) across ${cards.length} results for "${activeQuery}"`
       };
     }
 
@@ -450,17 +471,17 @@
       best.addBtn.click();
     } catch (e) {
       renderHud({
-        storeLabel, index, total, item, quantity, brandHint,
+        storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
         statusText: 'Could not click Add button — click it manually then hit ✓ Added — Next →',
         statusTone: 'warn',
         matchedTitle: best.title,
         showManualControls: true
       });
-      return { status: 'needs_review', matchedTitle: best.title, matchedPrice: best.price, reason: 'Click failed — manual confirmation needed' };
+      return { status: 'needs_review', cardsCount: cards.length, score: best.score, matchedTitle: best.title, matchedPrice: best.price, reason: 'Click failed — manual confirmation needed' };
     }
 
     renderHud({
-      storeLabel, index, total, item, quantity, brandHint,
+      storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
       statusText: `✓ Added to cart! Moving to next item...`,
       statusTone: 'success',
       matchedTitle: `${best.title}${best.price ? ' · ' + best.price : ''}`
@@ -469,6 +490,7 @@
     await sleep(1400);
     return {
       status: 'added',
+      cardsCount: cards.length,
       matchedTitle: best.title,
       matchedPrice: best.price,
       score: best.score
