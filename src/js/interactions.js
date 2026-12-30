@@ -238,9 +238,145 @@
       return a;
     }
 
+    const DINNER_VEGGIE_AUTOFILL_EXCLUDE = new Set([
+      'Baby carrots', 'Cucumber slices', 'Cherry tomatoes', 'Avocado slices'
+    ]);
+
+    function isEntryFilledForAutoFill(entry) {
+      if (!entry) return false;
+      if (entry.recipeId && entry.recipeId !== '__CUSTOM__' && entry.recipeId !== '__FOOD__') return true;
+      if ((entry.recipeId === '__CUSTOM__' || entry.recipeId === '__FOOD__') && (entry.customText || entry.foodLabel || entry.foodItem || '').trim()) {
+        return true;
+      }
+      return false;
+    }
+
+    function getStarchFamily(f) {
+      const n = String(f?.name || '');
+      if (/potato|fries|tots/i.test(n)) return 'potato';
+      if (/rice/i.test(n)) return 'rice';
+      if (/noodle|orzo|mac/i.test(n)) return 'pasta';
+      return 'grain';
+    }
+
+    function makeSideFoodEntry(f) {
+      return {
+        type: 'food',
+        label: f.name,
+        item: f.item,
+        qty: f.qty,
+        unit: f.unit,
+        aisle: f.aisle
+      };
+    }
+
+    function pickSpacedIndices(len, count) {
+      if (count <= 0) return [];
+      if (count >= len) return Array.from({ length: len }, (_, i) => i);
+      if (len === 5 && count === 3) {
+        const patterns = [[0, 1, 3], [0, 2, 3], [0, 2, 4], [1, 2, 4], [1, 3, 4]];
+        return patterns[Math.floor(Math.random() * patterns.length)];
+      }
+      if (len === 5 && count === 4) {
+        const skip = 1 + Math.floor(Math.random() * 3); // skip Tue, Wed, or Thu for a midweek recipe meal
+        return [0, 1, 2, 3, 4].filter(i => i !== skip);
+      }
+      return shuffleCopy(Array.from({ length: len }, (_, i) => i)).slice(0, count);
+    }
+
+    function buildDinnerAutoFillPlan(week, openDays, isRelaxedDay) {
+      const recipeById = new Map(state.recipes.map(r => [r.id, r]));
+      let existingProteinCount = 0;
+      const usedStarchNames = new Set();
+      const usedVeggieNames = new Set();
+
+      for (const d of DAYS) {
+        const entry = week.meals[d]?.Dinner;
+        if (!entry) continue;
+        const sides = Array.isArray(entry.sides) ? entry.sides.filter(Boolean) : [];
+        for (const s of sides) {
+          const lbl = String(s.label || s.item || '').trim().toLowerCase();
+          if (!lbl) continue;
+          const q = (QUICK_SIDE_FOODS || []).find(f => f.name.toLowerCase() === lbl || f.item.toLowerCase() === lbl);
+          if (q?.group === 'Starches & Grains') usedStarchNames.add(q.name.toLowerCase());
+          if (q?.group === 'Veggies & Salad') usedVeggieNames.add(q.name.toLowerCase());
+        }
+        if (!isEntryFilledForAutoFill(entry) || entry.servings === 0) continue;
+        const rec = entry.recipeId ? recipeById.get(entry.recipeId) : null;
+        if ((rec && isProteinMainDinner(rec)) || sides.length >= 2) {
+          existingProteinCount++;
+        }
+      }
+
+      const TARGET_PROTEIN_DINNERS = 4;
+      const proteinTarget = Math.min(openDays.length, Math.max(0, TARGET_PROTEIN_DINNERS - existingProteinCount));
+      const recipeTarget = openDays.length - proteinTarget;
+
+      const openWeekdays = openDays.filter(d => !isRelaxedDay(d));
+      const openRelaxed = openDays.filter(d => isRelaxedDay(d));
+      const proteinDaySet = new Set();
+
+      if (proteinTarget > 0) {
+        // Reserve at least 1 weekend/holiday night for a hearty Recipe Meal when recipeTarget >= 1
+        const maxRelaxedProteins = recipeTarget >= 1
+          ? Math.max(0, openRelaxed.length - 1)
+          : openRelaxed.length;
+        const preferredRelaxedProteins = (openRelaxed.length >= 2 && proteinTarget >= 4) ? 1 : 0;
+        let relaxedProteins = Math.min(maxRelaxedProteins, Math.max(preferredRelaxedProteins, proteinTarget - openWeekdays.length));
+        let weekdayProteins = Math.min(openWeekdays.length, proteinTarget - relaxedProteins);
+        while (weekdayProteins + relaxedProteins < proteinTarget && relaxedProteins < openRelaxed.length) {
+          relaxedProteins++;
+        }
+
+        for (const idx of pickSpacedIndices(openWeekdays.length, weekdayProteins)) {
+          proteinDaySet.add(openWeekdays[idx]);
+        }
+        for (const d of shuffleCopy(openRelaxed).slice(0, relaxedProteins)) {
+          proteinDaySet.add(d);
+        }
+      }
+
+      return { proteinDaySet, usedStarchNames, usedVeggieNames };
+    }
+
+    function pickDinnerTwoSides(usedStarchNames, usedVeggieNames, prevStarchFamily, onHandSet = null) {
+      const rankSidePool = pool => {
+        const shuffled = shuffleCopy(pool);
+        if (!onHandSet) return shuffled;
+        return shuffled.sort((a, b) => (isIngredientOnHand(b.item, onHandSet) ? 1 : 0) - (isIngredientOnHand(a.item, onHandSet) ? 1 : 0));
+      };
+
+      const starches = rankSidePool((QUICK_SIDE_FOODS || []).filter(f => f.group === 'Starches & Grains'));
+      const veggies = rankSidePool((QUICK_SIDE_FOODS || []).filter(f => f.group === 'Veggies & Salad' && !DINNER_VEGGIE_AUTOFILL_EXCLUDE.has(f.name)));
+
+      let starch = starches.find(f => !usedStarchNames.has(f.name.toLowerCase()) && getStarchFamily(f) !== prevStarchFamily)
+        || starches.find(f => !usedStarchNames.has(f.name.toLowerCase()))
+        || starches[0];
+      let veggie = veggies.find(f => !usedVeggieNames.has(f.name.toLowerCase()))
+        || veggies[0];
+
+      const sides = [];
+      const chosenFoods = [];
+      if (starch) {
+        usedStarchNames.add(starch.name.toLowerCase());
+        sides.push(makeSideFoodEntry(starch));
+        chosenFoods.push(starch);
+      }
+      if (veggie) {
+        usedVeggieNames.add(veggie.name.toLowerCase());
+        sides.push(makeSideFoodEntry(veggie));
+        chosenFoods.push(veggie);
+      }
+      return {
+        sides,
+        starchFamily: starch ? getStarchFamily(starch) : prevStarchFamily,
+        chosenFoods
+      };
+    }
+
     function autoFillSlotInternal(week, slot) {
       const allForSlot = state.recipes.filter(r => r.mealType === slot);
-      if (!allForSlot.length) return 0;
+      if (!allForSlot.length) return { filled: 0, proteinCount: 0, recipeCount: 0 };
 
       const isRelaxedDay = d => d === 'Sat' || d === 'Sun' || !!week.holidays?.[d];
       const isWeekendTag = r => (r.tags || []).some(t => /weekend/i.test(t));
@@ -250,13 +386,79 @@
       const isWeekendDinner = r => getRecipeSkill(r) !== 'Easy' || (Number(r.time) || 30) > 45 || isWeekendTag(r);
 
       const usedIds = new Set(
-        DAYS.map(d => week.meals[d]?.[slot]?.recipeId).filter(id => id && id !== '__CUSTOM__')
+        DAYS.map(d => week.meals[d]?.[slot]?.recipeId).filter(id => id && id !== '__CUSTOM__' && id !== '__FOOD__')
       );
 
       // Build shuffled priority buckets so every Auto-Fill feels fresh while favoring Mainstays
-      const mainstays = shuffleCopy(allForSlot.filter(r => r.mainstay));
-      const regulars = shuffleCopy(allForSlot.filter(r => !r.mainstay));
-      const orderedPool = [...mainstays, ...regulars];
+      const buildOrderedPool = list => [
+        ...shuffleCopy(list.filter(r => r.mainstay)),
+        ...shuffleCopy(list.filter(r => !r.mainstay))
+      ];
+      const orderedPool = buildOrderedPool(allForSlot);
+
+      // Dinner uses the family's 4 Protein + 2 Sides / 3 Complete Recipe Meals rhythm
+      if (slot === 'Dinner') {
+        const openDays = DAYS.filter(d => {
+          const entry = week.meals[d]?.Dinner;
+          return entry && !isEntryFilledForAutoFill(entry);
+        });
+        if (!openDays.length) return { filled: 0, proteinCount: 0, recipeCount: 0 };
+
+        const { proteinDaySet, usedStarchNames, usedVeggieNames } = buildDinnerAutoFillPlan(week, openDays, isRelaxedDay);
+        const proteinPool = buildOrderedPool(allForSlot.filter(isProteinMainDinner));
+        const recipeMealPool = buildOrderedPool(allForSlot.filter(r => !isProteinMainDinner(r)));
+
+        const pickFromPool = (pool, day, prevId, preferWeekend) => {
+          const base = pool.length ? pool : orderedPool;
+          const preferred = preferWeekend
+            ? base.filter(isWeekendDinner)
+            : base.filter(isQuickEasy);
+          const candidates = [...preferred, ...base.filter(r => !preferred.includes(r))];
+          return candidates.find(r => !usedIds.has(r.id) && r.id !== prevId)
+            || candidates.find(r => r.id !== prevId)
+            || candidates[0];
+        };
+
+        let filled = 0, proteinCount = 0, recipeCount = 0;
+        let prevId = '';
+        let prevStarchFamily = '';
+
+        for (const d of DAYS) {
+          const entry = week.meals[d]?.Dinner;
+          if (!entry) continue;
+          if (isEntryFilledForAutoFill(entry)) {
+            prevId = entry.recipeId;
+            continue;
+          }
+          const wantProtein = proteinDaySet.has(d) && proteinPool.length > 0;
+          const relaxed = isRelaxedDay(d);
+          const rec = wantProtein
+            ? pickFromPool(proteinPool, d, prevId, relaxed)
+            : pickFromPool(recipeMealPool, d, prevId, relaxed);
+          if (!rec) continue;
+
+          entry.recipeId = rec.id;
+          entry.customText = '';
+          entry.foodItem = '';
+          entry.foodLabel = '';
+          if (!entry.servings || entry.servings === 0) entry.servings = 4;
+
+          if (wantProtein) {
+            const sidePick = pickDinnerTwoSides(usedStarchNames, usedVeggieNames, prevStarchFamily, null);
+            entry.sides = sidePick.sides;
+            prevStarchFamily = sidePick.starchFamily;
+            proteinCount++;
+          } else {
+            entry.sides = [];
+            recipeCount++;
+          }
+
+          usedIds.add(rec.id);
+          prevId = rec.id;
+          filled++;
+        }
+        return { filled, proteinCount, recipeCount };
+      }
 
       const pickForDay = (day, prevId) => {
         const relaxed = isRelaxedDay(day);
@@ -265,10 +467,6 @@
           preferred = relaxed
             ? orderedPool.filter(isWeekendSpecialBreakfast)
             : orderedPool.filter(isQuickBreakfast);
-        } else if (slot === 'Dinner') {
-          preferred = relaxed
-            ? orderedPool.filter(isWeekendDinner)
-            : orderedPool.filter(isQuickEasy);
         } else {
           // Lunch: on school days prefer lighter/1-person + leftovers; on weekends/holidays prefer family lunches
           preferred = relaxed
@@ -291,11 +489,7 @@
       for (const d of DAYS) {
         const entry = week.meals[d]?.[slot];
         if (!entry) continue;
-        const alreadyFilled = Boolean(
-          (entry.recipeId && entry.recipeId !== '__CUSTOM__') ||
-          (entry.recipeId === '__CUSTOM__' && (entry.customText || '').trim())
-        );
-        if (alreadyFilled) {
+        if (isEntryFilledForAutoFill(entry)) {
           prevId = entry.recipeId;
           continue;
         }
@@ -303,34 +497,44 @@
         if (!rec) continue;
         entry.recipeId = rec.id;
         entry.customText = '';
+        entry.foodItem = '';
+        entry.foodLabel = '';
         if (!entry.servings || entry.servings === 0) {
-          if (slot === 'Lunch') {
-            entry.servings = isRelaxedDay(d) ? 4 : 1;
-          } else {
-            entry.servings = 4;
-          }
+          entry.servings = (slot === 'Lunch' && !isRelaxedDay(d)) ? 1 : 4;
         }
         usedIds.add(rec.id);
         prevId = rec.id;
         filled++;
       }
-      return filled;
+      return { filled, proteinCount: 0, recipeCount: filled };
     }
 
     function autoFillMeals(slot) {
       const week = getCurrentWeekData();
-      const filled = autoFillSlotInternal(week, slot);
+      const res = autoFillSlotInternal(week, slot);
       renderAll();
       const label = slot.toLowerCase();
       const plural = slot === 'Lunch' ? 'lunches' : `${label}s`;
-      showToast(filled ? `Filled ${filled} open ${filled === 1 ? label : plural}!` : `All ${plural} already filled!`);
+      if (!res.filled) {
+        showToast(`All ${plural} already filled!`);
+        return;
+      }
+      if (slot === 'Dinner') {
+        const detail = [];
+        if (res.proteinCount) detail.push(`${res.proteinCount} Protein + 2 Sides`);
+        if (res.recipeCount) detail.push(`${res.recipeCount} Recipe Meal${res.recipeCount === 1 ? '' : 's'}`);
+        showToast(`Filled ${res.filled} open dinner${res.filled === 1 ? '' : 's'}${detail.length ? ` (${detail.join(', ')})` : ''}!`);
+        return;
+      }
+      showToast(`Filled ${res.filled} open ${res.filled === 1 ? label : plural}!`);
     }
 
     function autoFillAllMeals() {
       const week = getCurrentWeekData();
-      const b = autoFillSlotInternal(week, 'Breakfast');
-      const l = autoFillSlotInternal(week, 'Lunch');
-      const d = autoFillSlotInternal(week, 'Dinner');
+      const b = autoFillSlotInternal(week, 'Breakfast').filled;
+      const l = autoFillSlotInternal(week, 'Lunch').filled;
+      const dRes = autoFillSlotInternal(week, 'Dinner');
+      const d = dRes.filled;
       const total = b + l + d;
       renderAll();
       if (!total) {
@@ -340,7 +544,12 @@
       const parts = [];
       if (b) parts.push(`${b} breakfast${b === 1 ? '' : 's'}`);
       if (l) parts.push(`${l} lunch${l === 1 ? '' : 'es'}`);
-      if (d) parts.push(`${d} dinner${d === 1 ? '' : 's'}`);
+      if (d) {
+        const dDetail = [];
+        if (dRes.proteinCount) dDetail.push(`${dRes.proteinCount} Protein + 2 Sides`);
+        if (dRes.recipeCount) dDetail.push(`${dRes.recipeCount} Recipe`);
+        parts.push(`${d} dinner${d === 1 ? '' : 's'}${dDetail.length ? ` (${dDetail.join(', ')})` : ''}`);
+      }
       showToast(`Auto-filled ${parts.join(', ')}!`);
     }
 
@@ -352,7 +561,7 @@
       const isQuickEasy = r => getRecipeSkill(r) === 'Easy' && (Number(r.time) || 30) <= 45;
       const isQuickBreakfast = r => (Number(r.time) || 15) <= 15 && !isWeekendTag(r);
 
-      let filledB = 0, filledL = 0, filledD = 0;
+      let filledB = 0, filledL = 0, filledD = 0, filledDProtein = 0, filledDRecipe = 0;
       const missingUnion = new Set();
 
       for (const slot of MEAL_SLOTS) {
@@ -360,23 +569,38 @@
         if (!allForSlot.length) continue;
         const statsMap = new Map(allForSlot.map(r => [r.id, getRecipeOnHandStats(r, onHandSet)]));
         const usedIds = new Set(
-          DAYS.map(d => week.meals[d]?.[slot]?.recipeId).filter(id => id && id !== '__CUSTOM__')
+          DAYS.map(d => week.meals[d]?.[slot]?.recipeId).filter(id => id && id !== '__CUSTOM__' && id !== '__FOOD__')
         );
+
+        let dinnerPlan = null;
+        let proteinPool = [];
+        let recipeMealPool = [];
+        let prevStarchFamily = '';
+        if (slot === 'Dinner') {
+          const openDinnerDays = DAYS.filter(d => {
+            const entry = week.meals[d]?.Dinner;
+            return entry && !isEntryFilledForAutoFill(entry);
+          });
+          dinnerPlan = buildDinnerAutoFillPlan(week, openDinnerDays, isRelaxedDay);
+          proteinPool = allForSlot.filter(isProteinMainDinner);
+          recipeMealPool = allForSlot.filter(r => !isProteinMainDinner(r));
+        }
 
         let prevId = '';
         for (const d of DAYS) {
           const entry = week.meals[d]?.[slot];
           if (!entry) continue;
-          const alreadyFilled = Boolean(
-            (entry.recipeId && entry.recipeId !== '__CUSTOM__') ||
-            (entry.recipeId === '__CUSTOM__' && (entry.customText || '').trim())
-          );
-          if (alreadyFilled) {
+          if (isEntryFilledForAutoFill(entry)) {
             prevId = entry.recipeId;
             continue;
           }
           const relaxed = isRelaxedDay(d);
-          const ranked = [...allForSlot].sort((a, b) => {
+          const wantProteinDinner = slot === 'Dinner' && dinnerPlan && dinnerPlan.proteinDaySet.has(d) && proteinPool.length > 0;
+          const candidatePool = slot === 'Dinner'
+            ? (wantProteinDinner ? proteinPool : (recipeMealPool.length ? recipeMealPool : allForSlot))
+            : allForSlot;
+
+          const ranked = [...candidatePool].sort((a, b) => {
             const sa = statsMap.get(a.id) || { missingCount: 99, pct: 0 };
             const sb = statsMap.get(b.id) || { missingCount: 99, pct: 0 };
             // Primary: fewest new items needed, then highest % on hand
@@ -399,9 +623,28 @@
 
           entry.recipeId = rec.id;
           entry.customText = '';
+          entry.foodItem = '';
+          entry.foodLabel = '';
           if (!entry.servings || entry.servings === 0) {
             entry.servings = (slot === 'Lunch' && !relaxed) ? 1 : 4;
           }
+          if (slot === 'Dinner') {
+            if (wantProteinDinner) {
+              const sidePick = pickDinnerTwoSides(dinnerPlan.usedStarchNames, dinnerPlan.usedVeggieNames, prevStarchFamily, onHandSet);
+              entry.sides = sidePick.sides;
+              prevStarchFamily = sidePick.starchFamily;
+              for (const sf of sidePick.chosenFoods) {
+                if (!isIngredientOnHand(sf.item, onHandSet)) {
+                  missingUnion.add(normalizeStapleKey(sf.item) || sf.item.toLowerCase());
+                }
+              }
+              filledDProtein++;
+            } else {
+              entry.sides = [];
+              filledDRecipe++;
+            }
+          }
+
           usedIds.add(rec.id);
           prevId = rec.id;
           const st = statsMap.get(rec.id);
@@ -421,12 +664,15 @@
           const parts = [];
           if (filledB) parts.push(`${filledB}B`);
           if (filledL) parts.push(`${filledL}L`);
-          if (filledD) parts.push(`${filledD}D`);
+          if (filledD) {
+            const dNote = (filledDProtein || filledDRecipe) ? ` (${filledDProtein}P+2/${filledDRecipe}R)` : '';
+            parts.push(`${filledD}D${dNote}`);
+          }
           const extraNote = missingUnion.size ? ` (⚠ ${missingUnion.size} extra item${missingUnion.size === 1 ? '' : 's'} flagged)` : ' (✓ 0 extra items needed!)';
           showToast(`Filled ${parts.join(' / ')} from On-Hand${extraNote}`);
         }
       }
-      return { filledB, filledL, filledD, total, missingCount: missingUnion.size };
+      return { filledB, filledL, filledD, filledDProtein, filledDRecipe, total, missingCount: missingUnion.size };
     }
 
     function autoFillDinners() {

@@ -17,7 +17,7 @@
       committed: false
     };
     let pendingRecipeSlotLink = null;
-    const expandedSideSlots = new Set(); // tracks `${day}-${slot}` where user clicked "+ 4th spot"
+    const expandedSideSlots = new Map(); // tracks `${day}-${slot}` -> visible side count (2 or 3)
 
     function getMealEntryDisplayText(entry, recipeMap) {
       if (!entry) return '';
@@ -902,10 +902,13 @@
       renderAll();
     }
 
-    function expandMealSides(day, slot) {
-      expandedSideSlots.add(`${day}-${slot}`);
+    function expandMealSides(day, slot, count = MAX_MEAL_SIDES, focusIdx = null) {
+      const key = `${day}-${slot}`;
+      const prev = expandedSideSlots.get(key) || 0;
+      expandedSideSlots.set(key, Math.max(prev, count));
       renderAll();
-      const nextEl = document.getElementById(`meal-side-${day}-${slot}-${MAX_MEAL_SIDES - 1}`);
+      const targetIdx = typeof focusIdx === 'number' ? focusIdx : Math.max(0, count - 1);
+      const nextEl = document.getElementById(`meal-side-${day}-${slot}-${targetIdx}`);
       if (nextEl) nextEl.focus();
     }
 
@@ -1150,20 +1153,21 @@
       let sidesHtml = '';
       if (!isZero) {
         const slotKey = `${day}-${slot}`;
+        const expandedCount = expandedSideSlots.get(slotKey) || 0;
         const hasThirdSide = Boolean(getSideDisplayText(sidesArr[2], recipeMap));
-        const hasSecondSide = Boolean(getSideDisplayText(sidesArr[1], recipeMap));
-        const showThirdSpot = hasThirdSide || hasSecondSide || expandedSideSlots.has(slotKey);
-        const showSideSpots = hasValue || filledSidesCount > 0 || expandedSideSlots.has(slotKey);
+        const isOneLineDinnerRecipe = slot === 'Dinner' && Boolean(rec) && !isProteinMainDinner(rec);
+        const showThirdSpot = hasThirdSide || expandedCount >= MAX_MEAL_SIDES;
+        const showSideSpots = (hasValue && (!isOneLineDinnerRecipe || expandedCount > 0)) || filledSidesCount > 0;
         const visibleSideCount = showSideSpots ? (showThirdSpot ? MAX_MEAL_SIDES : 2) : 0;
 
         if (visibleSideCount > 0) {
-          const placeholders = slot === 'dinner'
+          const placeholders = slot === 'Dinner'
             ? [
                 '+ Starch (Rice-A-Roni, potatoes, rice...)',
                 '+ Veggie (broccoli, green beans, salad...)',
                 '+ Extra side (bread, fruit, recipe...)'
               ]
-            : slot === 'breakfast'
+            : slot === 'Breakfast'
               ? [
                   '+ Side 1 (fruit, yogurt, extra...)',
                   '+ Side 2 (toast, food item, recipe...)',
@@ -1225,9 +1229,11 @@
             `);
           }
           const add4thBtn = !showThirdSpot
-            ? `<button type="button" onclick="expandMealSides('${day}', '${slot}')" class="no-print text-[10px] text-muted hover:text-accent cursor-pointer px-1 text-left">+ 4th spot (3rd side)</button>`
+            ? `<button type="button" onclick="expandMealSides('${day}', '${slot}', ${MAX_MEAL_SIDES}, ${MAX_MEAL_SIDES - 1})" class="no-print text-[10px] text-muted hover:text-accent cursor-pointer px-1 text-left">+ 4th spot (3rd side)</button>`
             : '';
           sidesHtml = `<div class="space-y-1 pt-1 border-t border-theme/50">${sideRows.join('')}${add4thBtn}</div>`;
+        } else if (hasValue && isOneLineDinnerRecipe) {
+          sidesHtml = `<button type="button" onclick="expandMealSides('${day}', '${slot}', 2, 0)" class="no-print text-[10px] text-muted hover:text-accent cursor-pointer px-0.5 text-left">+ Add side (starch, veggie, bread...)</button>`;
         }
       }
 

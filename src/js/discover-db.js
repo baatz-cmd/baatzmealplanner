@@ -22,6 +22,32 @@
       return 'Medium';
     }
 
+    const PROTEIN_MAIN_DINNER_IDS = new Set([
+      'gdoc-grilled-chicken-breast',
+      'gdoc-grilled-chicken-thighs',
+      'gdoc-grilled-pork-chops',
+      'gdoc-grilled-steak',
+      'gdoc-pan-fried-salmon',
+      'gdoc-grilled-hot-dogs',
+      'drv-meatloaf'
+    ]);
+
+    function isProteinMainDinner(r) {
+      if (!r || r.mealType !== 'Dinner') return false;
+      if (PROTEIN_MAIN_DINNER_IDS.has(r.id)) return true;
+      const tags = Array.isArray(r.tags) ? r.tags : [];
+      if (tags.some(t => /^protein\s*(main|\+\s*sides)$/i.test(String(t)))) return true;
+      const title = String(r.name || '');
+      if (/\b(pasta|spaghetti|noodle|soup|stew|chili|taco|fajita|enchilada|burrito|quesadilla|stir[- ]?fry|bowl|salad|sandwich|wrap|pizza|casserole|bake|risotto|curry|lasagna|fried rice|pilaf|ramen|pho|gumbo|paella|stuffed|pot pie|pulled pork|cacciatore|stroganoff|alfredo|scampi|marsala|piccata|tetrazzini|gnocchi|mac and cheese|mac & cheese)\b/i.test(title)) {
+        return false;
+      }
+      if (/\b(with|&|and)\s+(rice|potatoes?|pasta|noodles?|veggies?|vegetables?|broccoli|beans|couscous|quinoa)\b/i.test(title)) {
+        return false;
+      }
+      return /\b(grilled|baked|roasted|pan[- ]?fried|pan[- ]?seared|seared|air[- ]?fryer|broiled|bbq|barbecue|blackened|lemon[- ]?herb|garlic[- ]?butter|honey[- ]?garlic|teriyaki|crispy|herb)\b.*\b(chicken|salmon|steak|pork chops?|pork tenderloin|shrimp|cod|tilapia|halibut|fish|turkey burgers?|burgers?|meatloaf|lamb|ribs|sausage|hot dogs?)\b/i.test(title)
+        || /\b(meatloaf|pork chops?|roast chicken|rotisserie chicken|ribeye|sirloin|filet mignon|flank steak|salmon fillets?)\b/i.test(title);
+    }
+
     function matchesSkillFilter(r, filter) {
       if (!filter || filter === 'ALL') return true;
       const sk = getRecipeSkill(r);
