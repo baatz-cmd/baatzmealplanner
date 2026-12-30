@@ -248,7 +248,7 @@
           return;
         }
         const u = (unit || 'serving').toLowerCase();
-        const isContainerUnit = ['bag', 'tub', 'jar', 'can', 'loaf', 'pack', 'pkg', 'box', 'pint', 'bottle'].includes(u);
+        const isContainerUnit = ['bag', 'tub', 'jar', 'can', 'loaf', 'pack', 'pkg', 'box', 'pint', 'bottle', 'bunch', 'head'].includes(u);
         const scaledQty = isContainerUnit ? (parseFloat(qty) || 1) : (parseFloat(qty) || 1) * Math.max(1, servings || 1);
         addToAgg(clean, scaledQty, u, aisle || guessAisle(clean), sourceLabel);
       }

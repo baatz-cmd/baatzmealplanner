@@ -539,7 +539,13 @@
           listHtml += `<div class="px-2.5 py-2 text-[11px] text-muted">No exact match for &ldquo;${escapeHtml(rawQuery)}&rdquo; &mdash; press Enter or click above to add it directly${isSideSpot ? ' (flows into your shopping list)' : ''}.</div>`;
         }
       } else if (mode === 'foods') {
-        const groups = ['Sandwich & Crunch', 'Fruit', 'Veggies & Salad', 'Extras & Dairy'];
+        const groups = slot === 'Dinner'
+          ? (sideIdx === 1
+              ? ['Veggies & Salad', 'Starches & Grains', 'Breads & Extras', 'Fruit', 'Sandwich & Crunch']
+              : ['Starches & Grains', 'Veggies & Salad', 'Breads & Extras', 'Fruit', 'Sandwich & Crunch'])
+          : (slot === 'Breakfast'
+              ? ['Fruit', 'Breads & Extras', 'Veggies & Salad', 'Starches & Grains', 'Sandwich & Crunch']
+              : ['Sandwich & Crunch', 'Fruit', 'Veggies & Salad', 'Breads & Extras', 'Starches & Grains']);
         for (const g of groups) {
           const items = (QUICK_SIDE_FOODS || []).filter(f => f.group === g);
           if (!items.length) continue;
@@ -1151,11 +1157,23 @@
         const visibleSideCount = showSideSpots ? (showThirdSpot ? MAX_MEAL_SIDES : 2) : 0;
 
         if (visibleSideCount > 0) {
-          const placeholders = [
-            '+ Side 1 (fruit, chips, coleslaw, recipe...)',
-            '+ Side 2 (add side or food item...)',
-            '+ Side 3 (4th spot: food or recipe...)'
-          ];
+          const placeholders = slot === 'dinner'
+            ? [
+                '+ Starch (Rice-A-Roni, potatoes, rice...)',
+                '+ Veggie (broccoli, green beans, salad...)',
+                '+ Extra side (bread, fruit, recipe...)'
+              ]
+            : slot === 'breakfast'
+              ? [
+                  '+ Side 1 (fruit, yogurt, extra...)',
+                  '+ Side 2 (toast, food item, recipe...)',
+                  '+ Side 3 (4th spot: food or recipe...)'
+                ]
+              : [
+                  '+ Side 1 (fruit, chips, coleslaw, recipe...)',
+                  '+ Side 2 (add side or food item...)',
+                  '+ Side 3 (4th spot: food or recipe...)'
+                ];
           const sideRows = [];
           for (let sIdx = 0; sIdx < visibleSideCount; sIdx++) {
             const side = sidesArr[sIdx] || null;
