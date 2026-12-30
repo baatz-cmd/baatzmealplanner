@@ -156,3 +156,44 @@
       { id: 'ks-madegood',     name: 'MadeGood Bars',        aisle: 'Kids & Household', store: 'Whole Foods', estCost: 4.99, defaultOn: false },
       { id: 'ks-chips',        name: 'Kettle / Tortilla Chips', aisle: 'Kids & Household', store: 'Giant',    estCost: 4.99, defaultOn: true }
     ];
+
+    // Quick-pick individual foods & sides for multi-spot meal slots (Main + up to 3 Sides/Items)
+    const QUICK_SIDE_FOODS = [
+      // Classic Sandwich & Meal Sides
+      { name: 'Potato chips',       item: 'kettle / tortilla chips', qty: 1, unit: 'bag',     aisle: 'Kids & Household', cost: 0.75, cal: 150, pro: 2, carb: 16, fat: 9,  fib: 1, group: 'Sandwich & Crunch' },
+      { name: 'Coleslaw',           item: 'coleslaw',                qty: 1, unit: 'tub',     aisle: 'Produce',          cost: 0.95, cal: 140, pro: 1, carb: 12, fat: 10, fib: 2, group: 'Sandwich & Crunch' },
+      { name: 'Potato salad',       item: 'potato salad',            qty: 1, unit: 'tub',     aisle: 'Produce',          cost: 1.10, cal: 190, pro: 3, carb: 20, fat: 11, fib: 2, group: 'Sandwich & Crunch' },
+      { name: 'Pickles',            item: 'dill pickles',            qty: 1, unit: 'jar',     aisle: 'Pantry & Dry Goods', cost: 0.45, cal: 15, pro: 0, carb: 3,  fat: 0,  fib: 1, group: 'Sandwich & Crunch' },
+      { name: 'Pretzels',           item: 'pretzels',                qty: 1, unit: 'bag',     aisle: 'Kids & Household', cost: 0.55, cal: 110, pro: 3, carb: 23, fat: 1,  fib: 1, group: 'Sandwich & Crunch' },
+      { name: 'Tomato soup',        item: 'tomato soup',             qty: 1, unit: 'can',     aisle: 'Pantry & Dry Goods', cost: 0.85, cal: 140, pro: 3, carb: 24, fat: 4,  fib: 2, group: 'Sandwich & Crunch' },
+      { name: 'Tortilla chips & salsa', item: 'kettle / tortilla chips', qty: 1, unit: 'bag', aisle: 'Kids & Household', cost: 0.95, cal: 165, pro: 2, carb: 22, fat: 8,  fib: 2, group: 'Sandwich & Crunch' },
+      // Fresh Fruit
+      { name: 'Strawberries',       item: 'strawberries',            qty: 1, unit: 'serving', aisle: 'Produce',          cost: 0.90, cal: 50,  pro: 1, carb: 12, fat: 0,  fib: 3, group: 'Fruit' },
+      { name: 'Grapes',             item: 'grapes',                  qty: 1, unit: 'serving', aisle: 'Produce',          cost: 0.85, cal: 70,  pro: 1, carb: 18, fat: 0,  fib: 1, group: 'Fruit' },
+      { name: 'Apple slices',       item: 'apples',                  qty: 1, unit: 'serving', aisle: 'Produce',          cost: 0.85, cal: 80,  pro: 0, carb: 21, fat: 0,  fib: 4, group: 'Fruit' },
+      { name: 'Blueberries',        item: 'blueberries',             qty: 1, unit: 'serving', aisle: 'Produce',          cost: 0.95, cal: 60,  pro: 1, carb: 14, fat: 0,  fib: 2, group: 'Fruit' },
+      { name: 'Bananas',            item: 'bananas',                 qty: 1, unit: 'each',    aisle: 'Produce',          cost: 0.25, cal: 95,  pro: 1, carb: 24, fat: 0,  fib: 3, group: 'Fruit' },
+      { name: 'Orange slices',      item: 'oranges',                 qty: 1, unit: 'serving', aisle: 'Produce',          cost: 0.90, cal: 65,  pro: 1, carb: 16, fat: 0,  fib: 3, group: 'Fruit' },
+      { name: 'Fresh berries',      item: 'fresh berries',           qty: 1, unit: 'serving', aisle: 'Produce',          cost: 1.05, cal: 55,  pro: 1, carb: 13, fat: 0,  fib: 3, group: 'Fruit' },
+      { name: 'Watermelon',         item: 'watermelon',              qty: 1, unit: 'pkg',     aisle: 'Produce',          cost: 1.15, cal: 50,  pro: 1, carb: 12, fat: 0,  fib: 1, group: 'Fruit' },
+      { name: 'Applesauce',         item: 'applesauce',              qty: 1, unit: 'jar',     aisle: 'Pantry & Dry Goods', cost: 0.55, cal: 70, pro: 0, carb: 18, fat: 0,  fib: 1, group: 'Fruit' },
+      // Veggies & Salads
+      { name: 'Side salad',         item: 'mixed salad greens',      qty: 1, unit: 'bag',     aisle: 'Produce',          cost: 0.95, cal: 45,  pro: 2, carb: 5,  fat: 2,  fib: 2, group: 'Veggies & Salad' },
+      { name: 'Steamed broccoli',   item: 'broccoli',                qty: 1, unit: 'bag',     aisle: 'Produce',          cost: 0.75, cal: 45,  pro: 3, carb: 8,  fat: 0,  fib: 3, group: 'Veggies & Salad' },
+      { name: 'Green beans',        item: 'green beans',             qty: 1, unit: 'bag',     aisle: 'Produce',          cost: 0.80, cal: 40,  pro: 2, carb: 8,  fat: 0,  fib: 3, group: 'Veggies & Salad' },
+      { name: 'Baby carrots',       item: 'carrots',                 qty: 1, unit: 'bag',     aisle: 'Produce',          cost: 0.50, cal: 35,  pro: 1, carb: 8,  fat: 0,  fib: 2, group: 'Veggies & Salad' },
+      { name: 'Cucumber slices',    item: 'cucumber',                qty: 1, unit: 'each',    aisle: 'Produce',          cost: 0.45, cal: 15,  pro: 1, carb: 3,  fat: 0,  fib: 1, group: 'Veggies & Salad' },
+      { name: 'Cherry tomatoes',    item: 'cherry tomatoes',         qty: 1, unit: 'pint',    aisle: 'Produce',          cost: 0.90, cal: 30,  pro: 1, carb: 6,  fat: 0,  fib: 2, group: 'Veggies & Salad' },
+      { name: 'Avocado slices',     item: 'avocado',                 qty: 1, unit: 'each',    aisle: 'Produce',          cost: 0.85, cal: 120, pro: 2, carb: 6,  fat: 11, fib: 5, group: 'Veggies & Salad' },
+      { name: 'Frozen peas',        item: 'frozen peas',             qty: 1, unit: 'bag',     aisle: 'Frozen',           cost: 0.55, cal: 65,  pro: 4, carb: 11, fat: 0,  fib: 4, group: 'Veggies & Salad' },
+      // Breads, Dairy & Extras
+      { name: 'Hummus & pretzels',  item: 'hummus & pretzels',       qty: 1, unit: 'serving', aisle: 'Dairy & Eggs',     cost: 0.95, cal: 180, pro: 6, carb: 28, fat: 5,  fib: 3, group: 'Extras & Dairy' },
+      { name: 'Garlic bread',       item: 'garlic bread',            qty: 1, unit: 'loaf',    aisle: 'Bakery & Bread',   cost: 0.95, cal: 160, pro: 4, carb: 22, fat: 6,  fib: 1, group: 'Extras & Dairy' },
+      { name: 'Dinner rolls',       item: 'dinner rolls',            qty: 1, unit: 'pack',    aisle: 'Bakery & Bread',   cost: 0.75, cal: 120, pro: 4, carb: 22, fat: 2,  fib: 1, group: 'Extras & Dairy' },
+      { name: 'Greek yogurt',       item: 'Greek yogurt',            qty: 1, unit: 'serving', aisle: 'Dairy & Eggs',     cost: 1.15, cal: 130, pro: 16, carb: 7, fat: 3,  fib: 0, group: 'Extras & Dairy' },
+      { name: 'String cheese',      item: 'string cheese sticks',    qty: 1, unit: 'each',    aisle: 'Dairy & Eggs',     cost: 0.55, cal: 80,  pro: 7, carb: 1,  fat: 6,  fib: 0, group: 'Extras & Dairy' },
+      { name: 'SkinnyPop popcorn',  item: 'SkinnyPop popcorn',       qty: 1, unit: 'bag',     aisle: 'Kids & Household', cost: 0.65, cal: 140, pro: 2, carb: 15, fat: 9,  fib: 3, group: 'Extras & Dairy' },
+      { name: 'Goldfish crackers',  item: 'Goldfish Colors pouches', qty: 1, unit: 'serving', aisle: 'Kids & Household', cost: 0.70, cal: 130, pro: 3, carb: 18, fat: 5,  fib: 1, group: 'Extras & Dairy' }
+    ];
+    const QUICK_SIDE_MAP = new Map(QUICK_SIDE_FOODS.map(f => [f.name.toLowerCase(), f]));
+

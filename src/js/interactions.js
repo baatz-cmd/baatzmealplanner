@@ -439,9 +439,9 @@
       DAYS.forEach(d => {
         const isWknd = d === 'Sat' || d === 'Sun';
         week.meals[d] = {
-          Breakfast: { recipeId: '', customText: '', servings: 4, cook: 'Together' },
-          Lunch: { recipeId: '', customText: '', servings: isWknd ? 4 : 1, cook: 'Alex' },
-          Dinner: { recipeId: '', customText: '', servings: 4, cook: 'Together' }
+          Breakfast: { recipeId: '', customText: '', servings: 4, cook: 'Together', sides: [] },
+          Lunch: { recipeId: '', customText: '', servings: isWknd ? 4 : 1, cook: 'Alex', sides: [] },
+          Dinner: { recipeId: '', customText: '', servings: 4, cook: 'Together', sides: [] }
         };
       });
       week.checked = {};

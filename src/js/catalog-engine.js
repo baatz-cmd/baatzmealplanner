@@ -394,12 +394,30 @@
         for (const slot of ['Breakfast', 'Lunch', 'Dinner']) {
           const entry = dm[slot];
           if (!entry || !entry.servings || entry.servings <= 0) continue;
-          if (!entry.recipeId && !entry.customText) continue;
+          const filledSides = (entry.sides || []).filter(s => s && (s.recipeId || s.label || s.item || s.customText));
+          if (!entry.recipeId && !entry.customText && !filledSides.length) continue;
           plannedMealSlots++;
           daySlots++;
           totalServingsPlanned += entry.servings;
 
-          if (entry.recipeId && entry.recipeId !== '__CUSTOM__') {
+          const addFoodNutritionAndCost = (labelOrItem, servings) => {
+            const qHit = (typeof QUICK_SIDE_MAP !== 'undefined' && QUICK_SIDE_MAP.get((labelOrItem || '').toLowerCase())) || null;
+            const cHit = !qHit ? lookupCatalogItem(labelOrItem) : null;
+            const unitCost = qHit ? (qHit.cost || 0.75) : (cHit ? Math.min(2.5, Math.max(0.35, cHit.unitPrice || 0.75)) : 0.75);
+            const totalC = unitCost * servings;
+            dayCost += totalC;
+            familyMealsCost += totalC;
+            if (unitCost > 0) paidServingsPlanned += servings;
+            if (qHit) {
+              dayCal += qHit.cal || 0; dayPro += qHit.pro || 0; dayCarb += qHit.carb || 0; dayFat += qHit.fat || 0; dayFib += qHit.fib || 0;
+            } else if (cHit && cHit.cal) {
+              dayCal += Math.min(300, cHit.cal); dayPro += Math.min(25, cHit.pro || 0); dayCarb += Math.min(40, cHit.carb || 0); dayFat += Math.min(20, cHit.fat || 0); dayFib += Math.min(8, cHit.fib || 0);
+            }
+          };
+
+          if (entry.recipeId === '__FOOD__' && (entry.foodLabel || entry.customText || entry.foodItem)) {
+            addFoodNutritionAndCost(entry.foodLabel || entry.customText || entry.foodItem, entry.servings);
+          } else if (entry.recipeId && entry.recipeId !== '__CUSTOM__') {
             const rec = recipeMap.get(entry.recipeId);
             if (rec) {
               const unitCost = getRecipeCostPerServing(rec);
@@ -410,6 +428,21 @@
 
               const n = getRecipeNutrition(rec);
               dayCal += n.calories; dayPro += n.protein; dayCarb += n.carbs; dayFat += n.fat; dayFib += n.fiber;
+            }
+          }
+
+          for (const side of filledSides) {
+            if (side.type === 'recipe' && side.recipeId) {
+              const sRec = recipeMap.get(side.recipeId);
+              if (!sRec) continue;
+              const sUnitCost = getRecipeCostPerServing(sRec);
+              const sCost = sUnitCost * entry.servings;
+              dayCost += sCost;
+              familyMealsCost += sCost;
+              const sn = getRecipeNutrition(sRec);
+              dayCal += sn.calories; dayPro += sn.protein; dayCarb += sn.carbs; dayFat += sn.fat; dayFib += sn.fiber;
+            } else {
+              addFoodNutritionAndCost(side.label || side.item || side.customText, entry.servings);
             }
           }
         }

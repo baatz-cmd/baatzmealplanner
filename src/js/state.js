@@ -57,9 +57,9 @@
       DAYS.forEach(d => {
         const isWknd = d === 'Sat' || d === 'Sun';
         meals[d] = {
-          Breakfast: { recipeId: '', customText: '', servings: 4, cook: 'Together' },
-          Lunch:     { recipeId: '', customText: '', servings: isWknd ? 4 : 1, cook: 'Alex' },
-          Dinner:    { recipeId: '', customText: '', servings: 4, cook: 'Together' }
+          Breakfast: { recipeId: '', customText: '', servings: 4, cook: 'Together', sides: [] },
+          Lunch:     { recipeId: '', customText: '', servings: isWknd ? 4 : 1, cook: 'Alex', sides: [] },
+          Dinner:    { recipeId: '', customText: '', servings: 4, cook: 'Together', sides: [] }
         };
       });
       return {
@@ -79,33 +79,45 @@
     function createDefaultState() {
       const weekKey = getMondayOfWeek(0);
       const wk = createBlankWeek();
-      wk.meals.Mon.Breakfast = { recipeId: 'bf-oatmeal-berries', customText: '', servings: 4, cook: 'Together' };
-      wk.meals.Mon.Lunch     = { recipeId: 'ln-alex-salad', customText: '', servings: 1, cook: 'Alex' };
-      wk.meals.Mon.Dinner    = { recipeId: 'drv-spaghetti-turkey-meatballs', customText: '', servings: 6, cook: 'Brendon' };
+      wk.meals.Mon.Breakfast = { recipeId: 'bf-oatmeal-berries', customText: '', servings: 4, cook: 'Together', sides: [] };
+      wk.meals.Mon.Lunch     = { recipeId: 'ln-alex-salad', customText: '', servings: 1, cook: 'Alex', sides: [] };
+      wk.meals.Mon.Dinner    = { recipeId: 'drv-spaghetti-turkey-meatballs', customText: '', servings: 6, cook: 'Brendon', sides: [] };
 
-      wk.meals.Tue.Breakfast = { recipeId: 'bf-yogurt-granola', customText: '', servings: 4, cook: 'Together' };
-      wk.meals.Tue.Lunch     = { recipeId: 'ln-leftovers', customText: '', servings: 1, cook: 'Alex' };
-      wk.meals.Tue.Dinner    = { recipeId: 'drv-fajita-seasoning', customText: '', servings: 4, cook: 'Alex' };
+      wk.meals.Tue.Breakfast = { recipeId: 'bf-yogurt-granola', customText: '', servings: 4, cook: 'Together', sides: [] };
+      wk.meals.Tue.Lunch     = { recipeId: 'ln-leftovers', customText: '', servings: 1, cook: 'Alex', sides: [] };
+      wk.meals.Tue.Dinner    = { recipeId: 'drv-fajita-seasoning', customText: '', servings: 4, cook: 'Alex', sides: [] };
 
-      wk.meals.Wed.Breakfast = { recipeId: 'bf-eggs-toast', customText: '', servings: 4, cook: 'Brendon' };
-      wk.meals.Wed.Lunch     = { recipeId: 'ln-hummus-avocado-plate', customText: '', servings: 1, cook: 'Alex' };
-      wk.meals.Wed.Dinner    = { recipeId: 'drv-pulled-pork', customText: '', servings: 6, cook: 'Brendon' };
+      wk.meals.Wed.Breakfast = { recipeId: 'bf-eggs-toast', customText: '', servings: 4, cook: 'Brendon', sides: [] };
+      wk.meals.Wed.Lunch     = { recipeId: 'ln-hummus-avocado-plate', customText: '', servings: 1, cook: 'Alex', sides: [] };
+      wk.meals.Wed.Dinner    = { recipeId: 'drv-pulled-pork', customText: '', servings: 6, cook: 'Brendon', sides: [] };
 
-      wk.meals.Thu.Breakfast = { recipeId: 'bf-bagels', customText: '', servings: 4, cook: 'Together' };
-      wk.meals.Thu.Lunch     = { recipeId: 'ln-leftovers', customText: '', servings: 1, cook: 'Alex' };
-      wk.meals.Thu.Dinner    = { recipeId: 'drv-baked-potato-soup-cozy', customText: '', servings: 6, cook: 'Alex' };
+      wk.meals.Thu.Breakfast = { recipeId: 'bf-bagels', customText: '', servings: 4, cook: 'Together', sides: [] };
+      wk.meals.Thu.Lunch     = { recipeId: 'ln-leftovers', customText: '', servings: 1, cook: 'Alex', sides: [] };
+      wk.meals.Thu.Dinner    = { recipeId: 'drv-baked-potato-soup-cozy', customText: '', servings: 6, cook: 'Alex', sides: [] };
 
-      wk.meals.Fri.Breakfast = { recipeId: 'bf-yogurt-granola', customText: '', servings: 4, cook: 'Together' };
-      wk.meals.Fri.Lunch     = { recipeId: 'ln-leftovers', customText: '', servings: 1, cook: 'Alex' };
-      wk.meals.Fri.Dinner    = { recipeId: '__CUSTOM__', customText: 'Pizza Night / Eating Out', servings: 0, cook: 'Together' };
+      wk.meals.Fri.Breakfast = { recipeId: 'bf-yogurt-granola', customText: '', servings: 4, cook: 'Together', sides: [] };
+      wk.meals.Fri.Lunch     = { recipeId: 'ln-leftovers', customText: '', servings: 1, cook: 'Alex', sides: [] };
+      wk.meals.Fri.Dinner    = { recipeId: '__CUSTOM__', customText: 'Pizza Night / Eating Out', servings: 0, cook: 'Together', sides: [] };
 
-      wk.meals.Sat.Breakfast = { recipeId: 'bf-pancakes', customText: '', servings: 4, cook: 'Kids Help!' };
-      wk.meals.Sat.Lunch     = { recipeId: 'ms-tuna-sandwiches', customText: '', servings: 4, cook: 'Brendon' };
-      wk.meals.Sat.Dinner    = { recipeId: 'drv-eggplant-pasta', customText: '', servings: 4, cook: 'Together' };
+      wk.meals.Sat.Breakfast = { recipeId: 'bf-pancakes', customText: '', servings: 4, cook: 'Kids Help!', sides: [] };
+      wk.meals.Sat.Lunch     = {
+        recipeId: 'ms-tuna-sandwiches', customText: '', servings: 4, cook: 'Brendon',
+        sides: [
+          { type: 'food', label: 'Strawberries', item: 'strawberries', qty: 1, unit: 'serving', aisle: 'Produce' },
+          { type: 'food', label: 'Potato chips', item: 'kettle / tortilla chips', qty: 1, unit: 'bag', aisle: 'Kids & Household' }
+        ]
+      };
+      wk.meals.Sat.Dinner    = { recipeId: 'drv-eggplant-pasta', customText: '', servings: 4, cook: 'Together', sides: [] };
 
-      wk.meals.Sun.Breakfast = { recipeId: 'bf-eggs-toast', customText: '', servings: 4, cook: 'Alex' };
-      wk.meals.Sun.Lunch     = { recipeId: 'ms-grilled-cheese', customText: '', servings: 4, cook: 'Together' };
-      wk.meals.Sun.Dinner    = { recipeId: 'drv-meatloaf', customText: '', servings: 6, cook: 'Brendon' };
+      wk.meals.Sun.Breakfast = { recipeId: 'bf-eggs-toast', customText: '', servings: 4, cook: 'Alex', sides: [] };
+      wk.meals.Sun.Lunch     = {
+        recipeId: 'ms-grilled-cheese', customText: '', servings: 4, cook: 'Together',
+        sides: [
+          { type: 'food', label: 'Apple slices', item: 'apples', qty: 1, unit: 'serving', aisle: 'Produce' },
+          { type: 'food', label: 'Potato chips', item: 'kettle / tortilla chips', qty: 1, unit: 'bag', aisle: 'Kids & Household' }
+        ]
+      };
+      wk.meals.Sun.Dinner    = { recipeId: 'drv-meatloaf', customText: '', servings: 6, cook: 'Brendon', sides: [] };
 
       wk.baking = [{ id: 'bk1', recipeId: 'drv-granola-bites' }];
       wk.extras = [{ id: 'ex1', name: 'Giant Lemon Seltzer (12-pk)', aisle: 'Kids & Household', store: 'Giant', estCost: 4.49 }];
@@ -252,6 +264,19 @@
       if (parsed.currentView === 'pantry') parsed.currentView = 'inventory';
       if (typeof parsed.weeklyBudget !== 'number' || parsed.weeklyBudget <= 0) parsed.weeklyBudget = 300;
       if (typeof parsed.analyticsOpen !== 'boolean') parsed.analyticsOpen = false;
+      if (parsed.weeks && typeof parsed.weeks === 'object') {
+        Object.values(parsed.weeks).forEach(wk => {
+          if (!wk || !wk.meals) return;
+          DAYS.forEach(d => {
+            if (!wk.meals[d]) return;
+            MEAL_SLOTS.forEach(sl => {
+              if (wk.meals[d][sl] && !Array.isArray(wk.meals[d][sl].sides)) {
+                wk.meals[d][sl].sides = [];
+              }
+            });
+          });
+        });
+      }
       parsed.version = 9;
       return parsed;
     }

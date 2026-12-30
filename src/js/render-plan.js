@@ -1,10 +1,12 @@
     // =========================================================================
-    // SEARCHABLE MEAL COMBOBOX (TYPE-TO-FILTER + BROWSE IDEAS DROPDOWN)
+    // SEARCHABLE MEAL COMBOBOX (MAIN + UP TO 3 SIDE / FOOD ITEM SPOTS PER MEAL)
     // =========================================================================
+    const MAX_MEAL_SIDES = 3; // Main + 3 Sides = 4 total spots per meal
     let mealCombo = {
       open: false,
       day: null,
       slot: null,
+      sideIdx: null, // null = main dish (spot 1), 0..2 = side/food spots 2..4
       inputEl: null,
       filterActive: false,
       mode: 'slot',
@@ -15,10 +17,11 @@
       committed: false
     };
     let pendingRecipeSlotLink = null;
+    const expandedSideSlots = new Set(); // tracks `${day}-${slot}` where user clicked "+ 4th spot"
 
     function getMealEntryDisplayText(entry, recipeMap) {
       if (!entry) return '';
-      if (entry.recipeId === '__CUSTOM__') return (entry.customText || '').trim();
+      if (entry.recipeId === '__CUSTOM__' || entry.recipeId === '__FOOD__') return (entry.customText || entry.foodLabel || '').trim();
       if (entry.recipeId) {
         const rec = recipeMap ? recipeMap.get(entry.recipeId) : getRecipeById(entry.recipeId);
         return rec ? rec.name : '';
@@ -26,8 +29,50 @@
       return (entry.customText || '').trim();
     }
 
+    function getSideDisplayText(side, recipeMap) {
+      if (!side) return '';
+      if (side.type === 'recipe' && side.recipeId) {
+        const rec = recipeMap ? recipeMap.get(side.recipeId) : getRecipeById(side.recipeId);
+        return rec ? rec.name : (side.label || '');
+      }
+      return (side.label || side.item || side.customText || '').trim();
+    }
+
+    function getAllIndividualFoodOptions() {
+      const seen = new Set();
+      const list = [];
+      for (const q of (QUICK_SIDE_FOODS || [])) {
+        const k = q.name.toLowerCase();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        list.push({ ...q, isQuickSide: true });
+      }
+      for (const c of (state.ingredientCatalog || [])) {
+        const k = (c.name || '').trim().toLowerCase();
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        const cap = c.name.charAt(0).toUpperCase() + c.name.slice(1);
+        list.push({
+          name: cap,
+          item: c.name,
+          qty: 1,
+          unit: c.unit || 'serving',
+          aisle: c.aisle || guessAisle(c.name),
+          cost: typeof c.unitPrice === 'number' ? Math.min(3.5, Math.max(0.25, c.unitPrice)) : 0.75,
+          cal: c.cal || 0,
+          pro: c.pro || 0,
+          carb: c.carb || 0,
+          fat: c.fat || 0,
+          fib: c.fib || 0,
+          group: c.aisle || 'Catalog Food',
+          isQuickSide: false
+        });
+      }
+      return list;
+    }
+
     function escapeRegExp(str) {
-      return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
 
     function highlightComboMatch(text, tokens) {
@@ -80,7 +125,10 @@
         if (!dm) continue;
         for (const s of ['Breakfast', 'Lunch', 'Dinner']) {
           const rid = dm[s]?.recipeId;
-          if (rid && rid !== '__CUSTOM__') ids.add(rid);
+          if (rid && rid !== '__CUSTOM__' && rid !== '__FOOD__') ids.add(rid);
+          for (const sd of (dm[s]?.sides || [])) {
+            if (sd && sd.type === 'recipe' && sd.recipeId) ids.add(sd.recipeId);
+          }
         }
       }
       return ids;
@@ -93,25 +141,28 @@
       mealCombo.open = false;
       mealCombo.day = null;
       mealCombo.slot = null;
+      mealCombo.sideIdx = null;
       mealCombo.inputEl = null;
       mealCombo.filterActive = false;
       mealCombo.activeIdx = -1;
       mealCombo.options = [];
     }
 
-    function openMealCombo(day, slot, inputEl, forceBrowse = false) {
+    function openMealCombo(day, slot, inputEl, forceBrowse = false, sideIdx = null) {
       if (!inputEl) return;
-      const alreadySame = mealCombo.open && mealCombo.day === day && mealCombo.slot === slot;
+      const sIdx = (typeof sideIdx === 'number' && !Number.isNaN(sideIdx)) ? sideIdx : null;
+      const alreadySame = mealCombo.open && mealCombo.day === day && mealCombo.slot === slot && mealCombo.sideIdx === sIdx;
       if (mealCombo.inputEl && mealCombo.inputEl !== inputEl) {
         mealCombo.inputEl.setAttribute('aria-expanded', 'false');
       }
       mealCombo.open = true;
       mealCombo.day = day;
       mealCombo.slot = slot;
+      mealCombo.sideIdx = sIdx;
       mealCombo.inputEl = inputEl;
       mealCombo.filterActive = false;
       if (!alreadySame) {
-        mealCombo.mode = 'slot';
+        mealCombo.mode = sIdx !== null ? 'foods' : 'slot';
         mealCombo.skillFilter = 'ALL';
         mealCombo.timeFilter = 'ALL';
       }
@@ -130,26 +181,30 @@
       positionMealComboPopover();
     }
 
-    function toggleMealCombo(day, slot) {
-      const inputEl = document.getElementById(`meal-input-${day}-${slot}`);
+    function toggleMealCombo(day, slot, sideIdx = null) {
+      const sIdx = (typeof sideIdx === 'number' && !Number.isNaN(sideIdx)) ? sideIdx : null;
+      const inputId = sIdx !== null ? `meal-side-${day}-${slot}-${sIdx}` : `meal-input-${day}-${slot}`;
+      const inputEl = document.getElementById(inputId);
       if (!inputEl) return;
-      if (mealCombo.open && mealCombo.day === day && mealCombo.slot === slot) {
+      if (mealCombo.open && mealCombo.day === day && mealCombo.slot === slot && mealCombo.sideIdx === sIdx) {
         mealCombo.committed = true;
         closeMealCombo();
         inputEl.blur();
         return;
       }
       inputEl.focus();
-      openMealCombo(day, slot, inputEl, true);
+      openMealCombo(day, slot, inputEl, true, sIdx);
     }
 
-    function onMealComboInput(day, slot, inputEl) {
-      if (!mealCombo.open || mealCombo.day !== day || mealCombo.slot !== slot) {
+    function onMealComboInput(day, slot, inputEl, sideIdx = null) {
+      const sIdx = (typeof sideIdx === 'number' && !Number.isNaN(sideIdx)) ? sideIdx : null;
+      if (!mealCombo.open || mealCombo.day !== day || mealCombo.slot !== slot || mealCombo.sideIdx !== sIdx) {
         mealCombo.open = true;
         mealCombo.day = day;
         mealCombo.slot = slot;
+        mealCombo.sideIdx = sIdx;
         mealCombo.inputEl = inputEl;
-        mealCombo.mode = 'slot';
+        mealCombo.mode = sIdx !== null ? 'foods' : 'slot';
         mealCombo.skillFilter = 'ALL';
         mealCombo.timeFilter = 'ALL';
         inputEl.setAttribute('aria-expanded', 'true');
@@ -236,9 +291,11 @@
       const pop = document.getElementById('meal-combo-popover');
       if (!pop || !mealCombo.open) return;
 
-      const { day, slot, inputEl, filterActive, mode, skillFilter, timeFilter } = mealCombo;
+      const { day, slot, sideIdx, inputEl, filterActive, mode, skillFilter, timeFilter } = mealCombo;
+      const isSideSpot = sideIdx !== null;
       const week = getCurrentWeekData();
-      const entry = week.meals?.[day]?.[slot] || { recipeId: '', customText: '', servings: 4, cook: 'Together' };
+      const entry = week.meals?.[day]?.[slot] || { recipeId: '', customText: '', servings: 4, cook: 'Together', sides: [] };
+      const currentSide = isSideSpot ? (entry.sides?.[sideIdx] || null) : null;
       const rawQuery = (inputEl?.value || '').trim();
       const queryLower = rawQuery.toLowerCase();
       const tokens = queryLower ? queryLower.split(/\s+/).filter(Boolean) : [];
@@ -251,14 +308,49 @@
       const personalAndWeek = [...state.recipes, ...weekOnlyRecipes];
       const statsMap = new Map(personalAndWeek.map(r => [r.id, getRecipeOnHandStats(r, onHandSet)]));
       const personalIdSet = new Set(personalAndWeek.map(r => r.id));
+      const allFoods = getAllIndividualFoodOptions();
 
       const passesSkillAndTime = r => matchesSkillFilter(r, skillFilter) && matchesTimeFilter(r, timeFilter);
 
       const options = [];
+      const renderFoodRow = f => {
+        const idx = options.length;
+        options.push({ type: 'food', food: f });
+        const curLabel = isSideSpot ? getSideDisplayText(currentSide) : getMealEntryDisplayText(entry);
+        const isSelected = curLabel.toLowerCase() === f.name.toLowerCase();
+        const isActive = idx === mealCombo.activeIdx;
+        const onHand = isIngredientOnHand(f.item || f.name, onHandSet);
+        return `
+          <button type="button"
+                  data-combo-idx="${idx}"
+                  onclick="selectMealComboOption(${idx})"
+                  class="meal-combo-option w-full text-left px-2 py-1.5 rounded-lg cursor-pointer flex items-center justify-between gap-2 ${isSelected ? 'is-selected' : ''} ${isActive ? 'is-active' : ''}">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs shrink-0">&#127822;</span>
+                <span class="font-medium text-main truncate">${highlightComboMatch(f.name, isSearching ? tokens : [])}</span>
+                ${isSelected ? '<span class="text-accent font-semibold text-[11px]">&#10003;</span>' : ''}
+              </div>
+              <div class="text-[11px] text-muted truncate tabular-nums">
+                ${escapeHtml(f.aisle || 'Grocery')}${f.cal ? ` &middot; ${f.cal} cal` : ''}${f.cost ? ` &middot; ~${formatMoney(f.cost)}/srv` : ''}
+              </div>
+            </div>
+            <span class="flex items-center gap-1 shrink-0">
+              ${onHand
+                ? `<span class="badge-accent px-1.5 py-0 rounded-full text-[10px] font-medium">&#10003; On hand</span>`
+                : `<span class="badge-pill px-1.5 py-0 rounded-full text-[10px] font-medium">+ Shop list</span>`}
+              ${isActive ? '<span class="text-[10px] text-accent font-medium">&crarr;</span>' : ''}
+            </span>
+          </button>
+        `;
+      };
+
       const renderRecipeRow = (r, matchedIng = '') => {
         const idx = options.length;
         options.push({ type: 'recipe', recipeId: r.id });
-        const isSelected = entry.recipeId === r.id;
+        const isSelected = isSideSpot
+          ? (currentSide?.type === 'recipe' && currentSide.recipeId === r.id)
+          : (entry.recipeId === r.id);
         const isActive = idx === mealCombo.activeIdx;
         let st = statsMap.get(r.id);
         if (!st) { st = getRecipeOnHandStats(r, onHandSet); statsMap.set(r.id, st); }
@@ -318,14 +410,18 @@
         const idx = options.length;
         options.push({ type: 'custom', text });
         const isActive = idx === mealCombo.activeIdx;
+        const kindLabel = isSideSpot ? 'side / food item' : 'custom meal';
+        const subLabel = isSideSpot
+          ? `Adds "${text}" to ${DAY_NAMES[day]} ${slot} & shopping list`
+          : `Save typed meal to ${DAY_NAMES[day]} ${slot}`;
         return `
           <button type="button"
                   data-combo-idx="${idx}"
                   onclick="selectMealComboOption(${idx})"
                   class="meal-combo-option w-full text-left px-2.5 py-2 ${pinned ? 'border-t border-card surface-content' : 'rounded-lg'} cursor-pointer flex items-center justify-between gap-2 ${isActive ? 'is-active' : ''}">
             <div class="min-w-0">
-              <div class="font-medium text-main truncate">&#9998; Use &ldquo;${escapeHtml(text)}&rdquo; as custom meal</div>
-              <div class="text-[11px] text-muted">Save typed meal to ${DAY_NAMES[day]} ${slot}</div>
+              <div class="font-medium text-main truncate">&#9998; Use &ldquo;${escapeHtml(text)}&rdquo; as ${kindLabel}</div>
+              <div class="text-[11px] text-muted truncate">${escapeHtml(subLabel)}</div>
             </div>
             <span class="badge-accent px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0">Enter &crarr;</span>
           </button>
@@ -336,9 +432,23 @@
       let pinnedCustomHtml = '';
 
       if (isSearching) {
+        const foodMatches = [];
+        let hasExactMatch = false;
+        for (const f of allFoods) {
+          const hay = `${f.name} ${f.item || ''} ${f.group || ''} ${f.aisle || ''}`.toLowerCase();
+          if (!tokens.every(t => hay.includes(t))) continue;
+          const nLow = f.name.toLowerCase();
+          if (nLow === queryLower || (f.item || '').toLowerCase() === queryLower) hasExactMatch = true;
+          let sc = f.isQuickSide ? 260 : 160;
+          if (nLow === queryLower) sc += 500;
+          else if (nLow.startsWith(queryLower)) sc += 260;
+          else if (nLow.includes(queryLower)) sc += 140;
+          foodMatches.push({ f, score: sc });
+        }
+        foodMatches.sort((a, b) => (b.score - a.score) || a.f.name.localeCompare(b.f.name));
+
         const scored = [];
         const weekScored = [];
-        let hasExactMatch = false;
         for (const r of state.recipes) {
           if (!passesSkillAndTime(r)) continue;
           const hit = scoreRecipeComboMatch(r, queryLower, tokens);
@@ -348,7 +458,7 @@
         }
         scored.sort((a, b) =>
           (b.score - a.score) ||
-          ((b.r.mealType === slot ? 1 : 0) - (a.r.mealType === slot ? 1 : 0)) ||
+          ((b.r.mealType === (isSideSpot ? 'Side' : slot) ? 1 : 0) - (a.r.mealType === (isSideSpot ? 'Side' : slot) ? 1 : 0)) ||
           ((b.r.mainstay ? 1 : 0) - (a.r.mainstay ? 1 : 0)) ||
           a.r.name.localeCompare(b.r.name)
         );
@@ -376,29 +486,40 @@
             else if (r._nameLower.startsWith(queryLower)) sc = 600;
             else if (r._nameLower.includes(queryLower)) sc = 420;
             else if (tokens.every(t => r._nameLower.includes(t))) sc = 300;
-            if (r.mealType === slot) sc += 55;
+            if (r.mealType === (isSideSpot ? 'Side' : slot)) sc += 55;
             if (r.rating >= 4.8) sc += 20;
             blogScored.push({ r, score: sc });
           }
           blogScored.sort((a, b) => (b.score - a.score) || ((b.r.ratingCount || 0) - (a.r.ratingCount || 0)));
         }
 
-        const totalFound = scored.length + weekScored.length + blogScored.length;
+        const totalFound = foodMatches.length + scored.length + weekScored.length + blogScored.length;
         if (totalFound > 0) {
+          // For side spots, surface Individual Foods & Quick Sides right at the top!
+          if (isSideSpot && foodMatches.length) {
+            const topFoods = foodMatches.slice(0, 12);
+            listHtml += `<div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#129367; Quick Sides &amp; Individual Foods (${topFoods.length})</div>`;
+            listHtml += topFoods.map(x => renderFoodRow(x.f)).join('');
+          }
           if (weekScored.length) {
-            listHtml += `<div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#128197; Just This Week (${weekScored.length})</div>`;
+            listHtml += `<div class="px-2 ${listHtml ? 'pt-2 border-t border-theme mt-1' : 'pt-1'} pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#128197; Just This Week (${weekScored.length})</div>`;
             listHtml += weekScored.map(item => renderRecipeRow(item.r, item.matchedIng)).join('');
           }
           if (scored.length) {
-            listHtml += `<div class="px-2 ${weekScored.length ? 'pt-2 border-t border-theme mt-1' : 'pt-1'} pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#128218; My Permanent Bench (${scored.length})</div>`;
+            listHtml += `<div class="px-2 ${listHtml ? 'pt-2 border-t border-theme mt-1' : 'pt-1'} pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#128218; My Permanent Bench (${scored.length})</div>`;
             listHtml += scored.map(item => renderRecipeRow(item.r, item.matchedIng)).join('');
+          }
+          if (!isSideSpot && foodMatches.length) {
+            const topFoods = foodMatches.slice(0, 8);
+            listHtml += `<div class="px-2 ${listHtml ? 'pt-2 border-t border-theme mt-1' : 'pt-1'} pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#129367; Individual Food Items (${topFoods.length})</div>`;
+            listHtml += topFoods.map(x => renderFoodRow(x.f)).join('');
           }
           if (blogScored.length) {
             const topBlogs = blogScored.slice(0, 14);
             listHtml += `
-              <div class="px-2 ${(scored.length || weekScored.length) ? 'pt-2 border-t border-theme mt-1' : 'pt-1'} pb-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
+              <div class="px-2 ${listHtml ? 'pt-2 border-t border-theme mt-1' : 'pt-1'} pb-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
                 <span>&#127760; Food Blog Ideas (${topBlogs.length}${blogScored.length > topBlogs.length ? ' of ' + blogScored.length.toLocaleString() : ''}) &middot; Just This Week</span>
-                <button type="button" onclick="openDiscoverWithQuery('${encodeURIComponent(rawQuery)}', '${slot}')" class="text-accent hover:underline normal-case font-medium cursor-pointer">See all in Discover &rarr;</button>
+                <button type="button" onclick="openDiscoverWithQuery('${encodeURIComponent(rawQuery)}', '${isSideSpot ? 'Side' : slot}')" class="text-accent hover:underline normal-case font-medium cursor-pointer">See all in Discover &rarr;</button>
               </div>
             `;
             listHtml += topBlogs.map(item => {
@@ -415,7 +536,25 @@
           }
         } else {
           listHtml += renderCustomRow(rawQuery, false);
-          listHtml += `<div class="px-2.5 py-2 text-[11px] text-muted">No recipes match &ldquo;${escapeHtml(rawQuery)}&rdquo;${skillFilter !== 'ALL' || timeFilter !== 'ALL' ? ' with the active skill/time toggle' : ''} &mdash; press Enter or click above to add it directly.</div>`;
+          listHtml += `<div class="px-2.5 py-2 text-[11px] text-muted">No exact match for &ldquo;${escapeHtml(rawQuery)}&rdquo; &mdash; press Enter or click above to add it directly${isSideSpot ? ' (flows into your shopping list)' : ''}.</div>`;
+        }
+      } else if (mode === 'foods') {
+        const groups = ['Sandwich & Crunch', 'Fruit', 'Veggies & Salad', 'Extras & Dairy'];
+        for (const g of groups) {
+          const items = (QUICK_SIDE_FOODS || []).filter(f => f.group === g);
+          if (!items.length) continue;
+          listHtml += `<div class="px-2 ${listHtml ? 'pt-2 border-t border-theme mt-1' : 'pt-1'} pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">${escapeHtml(g)} (${items.length})</div>`;
+          listHtml += items.map(renderFoodRow).join('');
+        }
+        const sideRecipes = personalAndWeek.filter(r => r.mealType === 'Side' || r.mealType === 'Snack').sort((a, b) => a.name.localeCompare(b.name));
+        if (sideRecipes.length) {
+          listHtml += `<div class="px-2 pt-2 border-t border-theme mt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#128218; Bench Side &amp; Snack Recipes (${sideRecipes.length})</div>`;
+          listHtml += sideRecipes.map(r => renderRecipeRow(r)).join('');
+        }
+        const extraCatalog = allFoods.filter(f => !f.isQuickSide).slice(0, 40);
+        if (extraCatalog.length) {
+          listHtml += `<div class="px-2 pt-2 border-t border-theme mt-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#128722; More Individual Foods (type to search all ${allFoods.length})</div>`;
+          listHtml += extraCatalog.map(renderFoodRow).join('');
         }
       } else {
         const mealPool = (mode === 'all'
@@ -433,20 +572,21 @@
         };
 
         if (mode === 'slot') {
+          const targetMealType = isSideSpot ? 'Side' : slot;
           const wkMatches = weekOnlyRecipes.filter(passesSkillAndTime);
           const benchPool = mealPool.filter(r => !r.weekOnly);
-          const relevant = benchPool.filter(r => r.mealType === slot).sort(browseSort);
-          const others = benchPool.filter(r => r.mealType !== slot).sort(browseSort);
+          const relevant = benchPool.filter(r => r.mealType === targetMealType || (isSideSpot && r.mealType === 'Snack')).sort(browseSort);
+          const others = benchPool.filter(r => !relevant.includes(r)).sort(browseSort);
           if (wkMatches.length) {
             listHtml += `<div class="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#128197; Added Just for This Week (${wkMatches.length})</div>`;
             listHtml += wkMatches.map(r => renderRecipeRow(r)).join('');
           }
           if (relevant.length) {
-            listHtml += `<div class="px-2 ${wkMatches.length ? 'pt-2 border-t border-theme mt-1' : 'pt-1'} pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#128218; Bench ${slot} Ideas (${relevant.length})</div>`;
+            listHtml += `<div class="px-2 ${wkMatches.length ? 'pt-2 border-t border-theme mt-1' : 'pt-1'} pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">&#128218; Bench ${isSideSpot ? 'Sides & Snacks' : slot} Ideas (${relevant.length})</div>`;
             listHtml += relevant.map(r => renderRecipeRow(r)).join('');
           }
           if (others.length) {
-            listHtml += `<div class="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted border-t border-theme mt-1">Other Bench Meals (${others.length})</div>`;
+            listHtml += `<div class="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted border-t border-theme mt-1">Other Bench Recipes (${others.length})</div>`;
             listHtml += others.map(r => renderRecipeRow(r)).join('');
           }
           if (!wkMatches.length && !relevant.length && !others.length) {
@@ -480,13 +620,14 @@
             ? list.map(r => renderRecipeRow(r)).join('')
             : `<div class="px-2.5 py-3 text-muted text-center">No Bench recipes match mostly on hand yet &mdash; click <strong>&#128722; Import Order</strong> to load what you bought!</div>`;
         } else if (mode === 'blogs') {
-          const slotBlogs = BLOG_RECIPES.filter(r => r.mealType === slot && passesSkillAndTime(r));
+          const targetBlogType = isSideSpot ? 'Side' : slot;
+          const slotBlogs = BLOG_RECIPES.filter(r => r.mealType === targetBlogType && passesSkillAndTime(r));
           const fallbackBlogs = slotBlogs.length ? slotBlogs : BLOG_RECIPES.filter(passesSkillAndTime);
           const showBlogs = fallbackBlogs.slice(0, 30);
           listHtml += `
             <div class="px-2 py-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
-              <span>&#127760; Top ${slot} Blog Recipes (${slotBlogs.length.toLocaleString()})</span>
-              <button type="button" onclick="openDiscoverWithQuery('', '${slot}')" class="text-accent hover:underline normal-case font-medium cursor-pointer">Full Filter &rarr;</button>
+              <span>&#127760; Top ${targetBlogType} Blog Recipes (${slotBlogs.length.toLocaleString()})</span>
+              <button type="button" onclick="openDiscoverWithQuery('', '${targetBlogType}')" class="text-accent hover:underline normal-case font-medium cursor-pointer">Full Filter &rarr;</button>
             </div>
           `;
           listHtml += showBlogs.length
@@ -516,42 +657,53 @@
       const tmBtn = (val, label) => `<button type="button" onclick="toggleMealComboTime('${val}')" class="px-1.5 py-0 rounded-full text-[10px] font-medium whitespace-nowrap cursor-pointer ${timeFilter === val ? 'pill-active' : 'badge-pill hover:opacity-80'}">${label}</button>`;
       const weekdayPresetOn = skillFilter === 'EasyMed' && timeFilter === '45';
       const weekendPresetOn = skillFilter === 'Project';
-      const hasCurrentValue = Boolean(entry.recipeId || (entry.customText || '').trim());
+      const hasCurrentValue = isSideSpot
+        ? Boolean(getSideDisplayText(currentSide))
+        : Boolean(entry.recipeId || (entry.customText || '').trim());
 
       pop.innerHTML = `
         <div class="px-2 py-1.5 border-b border-card surface-subtle flex items-center justify-between gap-1 flex-nowrap shrink-0 overflow-x-auto">
           <div class="flex items-center gap-1 flex-nowrap">
-            ${pillBtn('slot', slot)}
-            ${pillBtn('mainstays', '&#9733; Favs')}
-            ${pillBtn('ready', '&#10003; Ready')}
+            ${isSideSpot ? pillBtn('foods', '&#129367; Sides &amp; Foods') : pillBtn('slot', slot)}
+            ${isSideSpot ? pillBtn('slot', '&#128218; Recipes') : pillBtn('foods', '&#129367; Foods')}
+            ${!isSideSpot ? pillBtn('mainstays', '&#9733; Favs') : ''}
+            ${!isSideSpot ? pillBtn('ready', '&#10003; Ready') : ''}
             ${BLOG_RECIPES.length ? pillBtn('blogs', '&#127760; Blogs') : ''}
             ${pillBtn('all', 'All')}
           </div>
-          <button type="button"
-                  onclick="suggestRandomMealForSlot('${day}', '${slot}')"
-                  class="btn-secondary px-1.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer shrink-0"
-                  title="Pick an unscheduled ${slot.toLowerCase()} idea matching your skill/time toggles">
-            &#127922; Idea
-          </button>
+          ${!isSideSpot ? `
+            <button type="button"
+                    onclick="suggestRandomMealForSlot('${day}', '${slot}')"
+                    class="btn-secondary px-1.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer shrink-0"
+                    title="Pick an unscheduled ${slot.toLowerCase()} idea matching your skill/time toggles">
+              &#127922; Idea
+            </button>
+          ` : ''}
         </div>
-        <div class="px-2 py-1 border-b border-card surface-content flex items-center gap-1 flex-wrap shrink-0">
-          ${isWeekendOrHol
-            ? `<button type="button" onclick="toggleMealComboDayPreset('weekend')" class="px-1.5 py-0 rounded-full text-[10px] font-medium whitespace-nowrap cursor-pointer ${weekendPresetOn ? 'pill-active' : 'badge-warning hover:opacity-85'}" title="Longer-prep / weekend project dishes">&#127863; Weekend</button>`
-            : `<button type="button" onclick="toggleMealComboDayPreset('weekday')" class="px-1.5 py-0 rounded-full text-[10px] font-medium whitespace-nowrap cursor-pointer ${weekdayPresetOn ? 'pill-active' : 'badge-accent hover:opacity-85'}" title="Easy &amp; Medium recipes in 45 min or less">&#9889; Weekday &le;45m</button>`}
-          ${skBtn('Easy', 'Easy')}
-          ${skBtn('Project', 'Project')}
-          <span class="text-muted text-[10px]">|</span>
-          ${tmBtn('30', '&le;30m')}
-          ${tmBtn('45', '&le;45m')}
-          ${tmBtn('46', '45m+')}
-        </div>
+        ${mode !== 'foods' ? `
+          <div class="px-2 py-1 border-b border-card surface-content flex items-center gap-1 flex-wrap shrink-0">
+            ${isWeekendOrHol
+              ? `<button type="button" onclick="toggleMealComboDayPreset('weekend')" class="px-1.5 py-0 rounded-full text-[10px] font-medium whitespace-nowrap cursor-pointer ${weekendPresetOn ? 'pill-active' : 'badge-warning hover:opacity-85'}" title="Longer-prep / weekend project dishes">&#127863; Weekend</button>`
+              : `<button type="button" onclick="toggleMealComboDayPreset('weekday')" class="px-1.5 py-0 rounded-full text-[10px] font-medium whitespace-nowrap cursor-pointer ${weekdayPresetOn ? 'pill-active' : 'badge-accent hover:opacity-85'}" title="Easy &amp; Medium recipes in 45 min or less">&#9889; Weekday &le;45m</button>`}
+            ${skBtn('Easy', 'Easy')}
+            ${skBtn('Project', 'Project')}
+            <span class="text-muted text-[10px]">|</span>
+            ${tmBtn('30', '&le;30m')}
+            ${tmBtn('45', '&le;45m')}
+            ${tmBtn('46', '45m+')}
+          </div>
+        ` : ''}
         <div id="meal-combo-list" class="overflow-y-auto flex-1 p-1.5 space-y-0.5">
           ${listHtml}
         </div>
         ${pinnedCustomHtml}
         <div class="px-2.5 py-1.5 border-t border-card surface-subtle flex items-center justify-between gap-2 text-[11px] text-muted shrink-0">
-          <span class="truncate">Search ${BLOG_RECIPES.length ? (state.recipes.length + BLOG_RECIPES.length).toLocaleString() + ' recipes' : 'recipes'} or type any meal</span>
-          ${hasCurrentValue ? `<button type="button" onclick="clearMealSlot('${day}', '${slot}')" class="text-error hover:underline font-medium cursor-pointer shrink-0">Clear slot</button>` : ''}
+          <span class="truncate">${isSideSpot ? 'Pick a side/food, recipe, or type anything' : `Search ${BLOG_RECIPES.length ? (state.recipes.length + BLOG_RECIPES.length).toLocaleString() + ' recipes' : 'recipes'} or individual foods`}</span>
+          ${hasCurrentValue
+            ? (isSideSpot
+                ? `<button type="button" onclick="clearMealSide('${day}', '${slot}', ${sideIdx})" class="text-error hover:underline font-medium cursor-pointer shrink-0">Clear side</button>`
+                : `<button type="button" onclick="clearMealSlot('${day}', '${slot}')" class="text-error hover:underline font-medium cursor-pointer shrink-0">Clear slot</button>`)
+            : ''}
         </div>
       `;
     }
@@ -567,22 +719,74 @@
       });
     }
 
+    function ensureMealEntry(week, day, slot) {
+      if (!week.meals[day]) week.meals[day] = {};
+      if (!week.meals[day][slot]) {
+        const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day) && !week.holidays?.[day];
+        week.meals[day][slot] = { recipeId: '', customText: '', servings: isWkdyLunch ? 1 : 4, cook: slot === 'Lunch' ? 'Alex' : 'Together', sides: [] };
+      }
+      if (!Array.isArray(week.meals[day][slot].sides)) week.meals[day][slot].sides = [];
+      return week.meals[day][slot];
+    }
+
+    function setMealSideAt(entry, sideIdx, sideObj) {
+      if (!Array.isArray(entry.sides)) entry.sides = [];
+      while (entry.sides.length <= sideIdx) entry.sides.push(null);
+      entry.sides[sideIdx] = sideObj;
+      // Trim trailing nulls so array stays clean
+      while (entry.sides.length && !entry.sides[entry.sides.length - 1]) entry.sides.pop();
+    }
+
     function selectMealComboOption(idx) {
       const opt = mealCombo.options[idx];
       if (!opt || !mealCombo.day || !mealCombo.slot) return;
-      const { day, slot } = mealCombo;
+      const { day, slot, sideIdx } = mealCombo;
+      const isSideSpot = sideIdx !== null;
       mealCombo.committed = true;
       closeMealCombo();
 
       const week = getCurrentWeekData();
-      if (!week.meals[day]) week.meals[day] = {};
-      if (!week.meals[day][slot]) week.meals[day][slot] = { recipeId: '', customText: '', servings: 4, cook: 'Together' };
-      const entry = week.meals[day][slot];
-
+      const entry = ensureMealEntry(week, day, slot);
       let pickToast = '';
+
+      if (isSideSpot) {
+        if (opt.type === 'recipe') {
+          const rec = getRecipeById(opt.recipeId);
+          setMealSideAt(entry, sideIdx, { type: 'recipe', recipeId: opt.recipeId, label: rec ? rec.name : '' });
+          if (rec) pickToast = `Added side recipe: ${rec.name}`;
+        } else if (opt.type === 'food') {
+          const f = opt.food;
+          setMealSideAt(entry, sideIdx, {
+            type: 'food',
+            label: f.name,
+            item: f.item || f.name,
+            qty: f.qty || 1,
+            unit: f.unit || 'serving',
+            aisle: f.aisle || guessAisle(f.item || f.name)
+          });
+          const onHand = isIngredientOnHand(f.item || f.name, getOnHandSet());
+          pickToast = onHand ? `✓ Added ${f.name} (already on hand)` : `🛒 Added ${f.name} (flows to shopping list)`;
+        } else if (opt.type === 'custom') {
+          setMealSideAt(entry, sideIdx, {
+            type: 'custom',
+            label: opt.text,
+            item: opt.text,
+            qty: 1,
+            unit: 'serving',
+            aisle: guessAisle(opt.text)
+          });
+          pickToast = `🛒 Added side: ${opt.text}`;
+        }
+        renderAll();
+        if (pickToast) showToast(pickToast);
+        return;
+      }
+
+      // Main spot (Spot 1)
       if (opt.type === 'recipe') {
         entry.recipeId = opt.recipeId;
         entry.customText = '';
+        entry.foodItem = '';
         if (entry.servings === 0) {
           const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day) && !week.holidays?.[day];
           entry.servings = isWkdyLunch ? 1 : 4;
@@ -598,9 +802,24 @@
             pickToast = `⚠ ${pickedRec.name} needs ${st.missing.length} new item${st.missing.length === 1 ? '' : 's'}: ${preview}`;
           }
         }
+      } else if (opt.type === 'food') {
+        const f = opt.food;
+        entry.recipeId = '__FOOD__';
+        entry.customText = f.name;
+        entry.foodLabel = f.name;
+        entry.foodItem = f.item || f.name;
+        entry.foodQty = f.qty || 1;
+        entry.foodUnit = f.unit || 'serving';
+        entry.foodAisle = f.aisle || guessAisle(f.item || f.name);
+        if (entry.servings === 0) {
+          const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day) && !week.holidays?.[day];
+          entry.servings = isWkdyLunch ? 1 : 4;
+        }
+        pickToast = `🛒 Set ${DAY_NAMES[day]} ${slot} to ${f.name}`;
       } else if (opt.type === 'custom') {
         entry.recipeId = '__CUSTOM__';
         entry.customText = opt.text;
+        entry.foodItem = '';
       }
       renderAll();
       if (pickToast) showToast(pickToast);
@@ -642,13 +861,13 @@
       mealCombo.committed = true;
       closeMealCombo();
 
-      if (!week.meals[day]) week.meals[day] = {};
-      if (!week.meals[day][slot]) week.meals[day][slot] = { recipeId: '', customText: '', servings: 4, cook: 'Together' };
-      week.meals[day][slot].recipeId = picked.id;
-      week.meals[day][slot].customText = '';
-      if (week.meals[day][slot].servings === 0) {
+      const entry = ensureMealEntry(week, day, slot);
+      entry.recipeId = picked.id;
+      entry.customText = '';
+      entry.foodItem = '';
+      if (entry.servings === 0) {
         const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day) && !week.holidays?.[day];
-        week.meals[day][slot].servings = isWkdyLunch ? 1 : 4;
+        entry.servings = isWkdyLunch ? 1 : 4;
       }
       renderAll();
       showToast(`Idea for ${DAY_NAMES[day]} ${slot}: ${picked.name}${picked.isBlogDb ? ' (' + picked.source + ')' : ''}`);
@@ -658,46 +877,108 @@
       mealCombo.committed = true;
       closeMealCombo();
       const week = getCurrentWeekData();
-      if (!week.meals[day]) week.meals[day] = {};
-      if (!week.meals[day][slot]) week.meals[day][slot] = { recipeId: '', customText: '', servings: 4, cook: 'Together' };
-      week.meals[day][slot].recipeId = '';
-      week.meals[day][slot].customText = '';
+      const entry = ensureMealEntry(week, day, slot);
+      entry.recipeId = '';
+      entry.customText = '';
+      entry.foodItem = '';
       renderAll();
     }
 
-    function commitMealComboText(day, slot, rawValue, nextFocusId = '') {
+    function clearMealSide(day, slot, sideIdx) {
+      mealCombo.committed = true;
+      closeMealCombo();
+      const week = getCurrentWeekData();
+      const entry = ensureMealEntry(week, day, slot);
+      if (Array.isArray(entry.sides) && sideIdx >= 0 && sideIdx < entry.sides.length) {
+        entry.sides[sideIdx] = null;
+        while (entry.sides.length && !entry.sides[entry.sides.length - 1]) entry.sides.pop();
+      }
+      renderAll();
+    }
+
+    function expandMealSides(day, slot) {
+      expandedSideSlots.add(`${day}-${slot}`);
+      renderAll();
+      const nextEl = document.getElementById(`meal-side-${day}-${slot}-${MAX_MEAL_SIDES - 1}`);
+      if (nextEl) nextEl.focus();
+    }
+
+    function commitMealComboText(day, slot, rawValue, nextFocusId = '', sideIdx = null) {
+      const sIdx = (typeof sideIdx === 'number' && !Number.isNaN(sideIdx)) ? sideIdx : null;
       const trimmed = (rawValue || '').trim();
       const week = getCurrentWeekData();
-      if (!week.meals[day]) week.meals[day] = {};
-      if (!week.meals[day][slot]) week.meals[day][slot] = { recipeId: '', customText: '', servings: 4, cook: 'Together' };
-      const entry = week.meals[day][slot];
+      const entry = ensureMealEntry(week, day, slot);
 
       let changed = false;
-      if (!trimmed) {
-        if (entry.recipeId || entry.customText) {
-          entry.recipeId = '';
-          entry.customText = '';
+      if (sIdx !== null) {
+        const curSide = entry.sides?.[sIdx] || null;
+        const curTxt = getSideDisplayText(curSide);
+        if (!trimmed) {
+          if (curTxt) {
+            setMealSideAt(entry, sIdx, null);
+            changed = true;
+          }
+        } else if (trimmed !== curTxt) {
+          const low = trimmed.toLowerCase();
+          const quickFood = QUICK_SIDE_MAP.get(low);
+          const catFood = !quickFood ? (state.ingredientCatalog || []).find(c => (c.name || '').toLowerCase() === low) : null;
+          const exactRec = (!quickFood && !catFood)
+            ? (state.recipes.find(r => r.name.trim().toLowerCase() === low) || BLOG_RECIPES.find(r => r._nameLower === low))
+            : null;
+          if (quickFood) {
+            setMealSideAt(entry, sIdx, { type: 'food', label: quickFood.name, item: quickFood.item, qty: quickFood.qty, unit: quickFood.unit, aisle: quickFood.aisle });
+          } else if (catFood) {
+            const cap = catFood.name.charAt(0).toUpperCase() + catFood.name.slice(1);
+            setMealSideAt(entry, sIdx, { type: 'food', label: cap, item: catFood.name, qty: 1, unit: catFood.unit || 'serving', aisle: catFood.aisle || guessAisle(catFood.name) });
+          } else if (exactRec) {
+            setMealSideAt(entry, sIdx, { type: 'recipe', recipeId: exactRec.id, label: exactRec.name });
+          } else {
+            setMealSideAt(entry, sIdx, { type: 'custom', label: trimmed, item: trimmed, qty: 1, unit: 'serving', aisle: guessAisle(trimmed) });
+          }
           changed = true;
         }
       } else {
-        const low = trimmed.toLowerCase();
-        const exact = state.recipes.find(r => r.name.trim().toLowerCase() === low)
-          || BLOG_RECIPES.find(r => r._nameLower === low);
-        if (exact) {
-          if (entry.recipeId !== exact.id || entry.customText) {
-            entry.recipeId = exact.id;
+        if (!trimmed) {
+          if (entry.recipeId || entry.customText) {
+            entry.recipeId = '';
             entry.customText = '';
-            if (entry.servings === 0) {
-              const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day);
-              entry.servings = isWkdyLunch ? 1 : 4;
-            }
+            entry.foodItem = '';
             changed = true;
           }
         } else {
-          if (entry.recipeId !== '__CUSTOM__' || entry.customText !== trimmed) {
-            entry.recipeId = '__CUSTOM__';
-            entry.customText = trimmed;
-            changed = true;
+          const low = trimmed.toLowerCase();
+          const exact = state.recipes.find(r => r.name.trim().toLowerCase() === low)
+            || BLOG_RECIPES.find(r => r._nameLower === low);
+          const quickFood = !exact ? QUICK_SIDE_MAP.get(low) : null;
+          if (exact) {
+            if (entry.recipeId !== exact.id || entry.customText) {
+              entry.recipeId = exact.id;
+              entry.customText = '';
+              entry.foodItem = '';
+              if (entry.servings === 0) {
+                const isWkdyLunch = slot === 'Lunch' && !['Sat', 'Sun'].includes(day);
+                entry.servings = isWkdyLunch ? 1 : 4;
+              }
+              changed = true;
+            }
+          } else if (quickFood) {
+            if (entry.recipeId !== '__FOOD__' || entry.customText !== quickFood.name) {
+              entry.recipeId = '__FOOD__';
+              entry.customText = quickFood.name;
+              entry.foodLabel = quickFood.name;
+              entry.foodItem = quickFood.item;
+              entry.foodQty = quickFood.qty;
+              entry.foodUnit = quickFood.unit;
+              entry.foodAisle = quickFood.aisle;
+              changed = true;
+            }
+          } else {
+            if (entry.recipeId !== '__CUSTOM__' || entry.customText !== trimmed) {
+              entry.recipeId = '__CUSTOM__';
+              entry.customText = trimmed;
+              entry.foodItem = '';
+              changed = true;
+            }
           }
         }
       }
@@ -713,17 +994,18 @@
       }
     }
 
-    function onMealComboKeydown(e, day, slot, inputEl) {
+    function onMealComboKeydown(e, day, slot, inputEl, sideIdx = null) {
+      const sIdx = (typeof sideIdx === 'number' && !Number.isNaN(sideIdx)) ? sideIdx : null;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        if (!mealCombo.open) openMealCombo(day, slot, inputEl, true);
+        if (!mealCombo.open) openMealCombo(day, slot, inputEl, true, sIdx);
         if (mealCombo.options.length) {
           mealCombo.activeIdx = (mealCombo.activeIdx + 1) % mealCombo.options.length;
           updateMealComboActiveHighlight();
         }
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        if (!mealCombo.open) openMealCombo(day, slot, inputEl, true);
+        if (!mealCombo.open) openMealCombo(day, slot, inputEl, true, sIdx);
         if (mealCombo.options.length) {
           mealCombo.activeIdx = mealCombo.activeIdx <= 0 ? mealCombo.options.length - 1 : mealCombo.activeIdx - 1;
           updateMealComboActiveHighlight();
@@ -733,27 +1015,28 @@
         if (mealCombo.open && mealCombo.activeIdx >= 0 && mealCombo.options[mealCombo.activeIdx]) {
           selectMealComboOption(mealCombo.activeIdx);
         } else {
-          commitMealComboText(day, slot, inputEl.value);
+          commitMealComboText(day, slot, inputEl.value, '', sIdx);
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
         const entry = getCurrentWeekData().meals?.[day]?.[slot];
-        inputEl.value = getMealEntryDisplayText(entry);
+        inputEl.value = sIdx !== null ? getSideDisplayText(entry?.sides?.[sIdx]) : getMealEntryDisplayText(entry);
         mealCombo.committed = true;
         closeMealCombo();
         inputEl.blur();
       }
     }
 
-    function onMealComboBlur(e, day, slot, inputEl) {
+    function onMealComboBlur(e, day, slot, inputEl, sideIdx = null) {
+      const sIdx = (typeof sideIdx === 'number' && !Number.isNaN(sideIdx)) ? sideIdx : null;
       if (mealCombo.committed) {
         closeMealCombo();
         return;
       }
-      const nextFocusId = (e && e.relatedTarget && e.relatedTarget.id && e.relatedTarget.id.startsWith('meal-input-'))
+      const nextFocusId = (e && e.relatedTarget && e.relatedTarget.id && (e.relatedTarget.id.startsWith('meal-input-') || e.relatedTarget.id.startsWith('meal-side-')))
         ? e.relatedTarget.id
         : '';
-      commitMealComboText(day, slot, inputEl.value, nextFocusId);
+      commitMealComboText(day, slot, inputEl.value, nextFocusId, sIdx);
     }
 
     function promoteCustomMealToRecipe(day, slot) {
@@ -781,9 +1064,13 @@
     function renderMealCell(day, slot, entry, colSpanClass, recipeMap) {
       const isZero = !entry.servings || entry.servings === 0;
       const isCustom = entry.recipeId === '__CUSTOM__';
-      const rec = (!isCustom && entry.recipeId) ? recipeMap.get(entry.recipeId) : null;
+      const isFoodMain = entry.recipeId === '__FOOD__';
+      const rec = (!isCustom && !isFoodMain && entry.recipeId) ? recipeMap.get(entry.recipeId) : null;
       const displayValue = getMealEntryDisplayText(entry, recipeMap);
       const hasValue = Boolean(displayValue);
+      const sidesArr = Array.isArray(entry.sides) ? entry.sides : [];
+      const filledSidesCount = sidesArr.filter(s => Boolean(getSideDisplayText(s, recipeMap))).length;
+      const onHandSet = getOnHandSet();
       const servChoices = [0, 1, 2, 3, 4, 5, 6, 8];
       const curServ = Number(entry.servings);
       if (curServ > 0 && !servChoices.includes(curServ)) {
@@ -800,7 +1087,7 @@
         const mealTotal = unitCost * entry.servings;
         const n = getRecipeNutrition(rec);
         const onBench = isOnPermanentBench(rec.id);
-        const st = getRecipeOnHandStats(rec, getOnHandSet());
+        const st = getRecipeOnHandStats(rec, onHandSet);
         const missingList = st.missing || [];
         const needBadge = st.total > 0
           ? (missingList.length === 0
@@ -829,6 +1116,16 @@
             </span>
           </button>
         `;
+      } else if (isFoodMain && hasValue && !isZero) {
+        const onHand = isIngredientOnHand(entry.foodItem || displayValue, onHandSet);
+        detailChipHtml = `
+          <div class="meal-detail-chip w-full rounded-md px-2 py-1 flex items-center justify-between gap-1.5 text-xs">
+            <span class="truncate text-muted">&#127822; Individual food item</span>
+            ${onHand
+              ? `<span class="badge-accent px-1 py-0 rounded text-[10px] font-medium shrink-0">&#10003; On hand</span>`
+              : `<span class="badge-pill px-1 py-0 rounded text-[10px] font-medium shrink-0">In shop list</span>`}
+          </div>
+        `;
       } else if (isCustom && hasValue && !isZero) {
         detailChipHtml = `
           <div class="meal-detail-chip w-full rounded-md px-2 py-1 flex items-center justify-between gap-1.5 text-xs">
@@ -841,6 +1138,79 @@
         `;
       } else if (isZero && (rec || entry.customText)) {
         detailChipHtml = `<div class="text-xs text-muted px-0.5">0 meals (eating out / skipped)</div>`;
+      }
+
+      // Render Side / Food Item spots (Spots 2, 3, and 4 -> up to 4 total spots per meal!)
+      let sidesHtml = '';
+      if (!isZero) {
+        const slotKey = `${day}-${slot}`;
+        const hasThirdSide = Boolean(getSideDisplayText(sidesArr[2], recipeMap));
+        const hasSecondSide = Boolean(getSideDisplayText(sidesArr[1], recipeMap));
+        const showThirdSpot = hasThirdSide || hasSecondSide || expandedSideSlots.has(slotKey);
+        const showSideSpots = hasValue || filledSidesCount > 0 || expandedSideSlots.has(slotKey);
+        const visibleSideCount = showSideSpots ? (showThirdSpot ? MAX_MEAL_SIDES : 2) : 0;
+
+        if (visibleSideCount > 0) {
+          const placeholders = [
+            '+ Side 1 (fruit, chips, coleslaw, recipe...)',
+            '+ Side 2 (add side or food item...)',
+            '+ Side 3 (4th spot: food or recipe...)'
+          ];
+          const sideRows = [];
+          for (let sIdx = 0; sIdx < visibleSideCount; sIdx++) {
+            const side = sidesArr[sIdx] || null;
+            const sText = getSideDisplayText(side, recipeMap);
+            const hasS = Boolean(sText);
+            const isSideRec = side && side.type === 'recipe' && side.recipeId;
+            const sideOnHand = hasS && !isSideRec && isIngredientOnHand(side.item || sText, onHandSet);
+            const prefixBtn = isSideRec
+              ? `<button type="button" onmousedown="event.preventDefault()" onclick="openRecipeView('${side.recipeId}', { servings: ${entry.servings}, day: '${day}', slot: '${slot}' })" class="no-print absolute left-1.5 top-1/2 -translate-y-1/2 text-[11px] text-accent hover:opacity-80 cursor-pointer" title="Open side recipe details &amp; instructions">&#128214;</button>`
+              : (hasS
+                  ? `<span class="absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] ${sideOnHand ? 'text-accent' : 'text-muted'}" title="${sideOnHand ? 'Already on hand in kitchen' : 'Added to shopping list'}">${sideOnHand ? '&#10003;' : '&#128722;'}</span>`
+                  : '');
+            sideRows.push(`
+              <div class="meal-combo relative" data-day="${day}" data-slot="${slot}" data-side="${sIdx}">
+                ${prefixBtn}
+                <input type="text"
+                       id="meal-side-${day}-${slot}-${sIdx}"
+                       value="${escapeHtml(sText)}"
+                       placeholder="${placeholders[sIdx]}"
+                       title="${escapeHtml(sText || 'Pick a side, fruit, snack, recipe, or type any food item')}"
+                       autocomplete="off"
+                       role="combobox"
+                       aria-autocomplete="list"
+                       aria-expanded="false"
+                       onfocus="openMealCombo('${day}', '${slot}', this, false, ${sIdx})"
+                       oninput="onMealComboInput('${day}', '${slot}', this, ${sIdx})"
+                       onkeydown="onMealComboKeydown(event, '${day}', '${slot}', this, ${sIdx})"
+                       onblur="onMealComboBlur(event, '${day}', '${slot}', this, ${sIdx})"
+                       class="input-field rounded-md ${hasS ? 'pl-5 pr-10' : 'pl-2 pr-6'} py-1 text-[11px] w-full truncate ${hasS ? 'font-medium' : 'opacity-80'}" />
+                <div class="no-print absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                  ${hasS ? `
+                    <button type="button"
+                            onmousedown="event.preventDefault()"
+                            onclick="clearMealSide('${day}', '${slot}', ${sIdx})"
+                            class="w-3.5 h-3.5 rounded flex items-center justify-center text-muted hover:text-error cursor-pointer text-xs leading-none"
+                            title="Remove side" aria-label="Remove side">&times;</button>
+                  ` : ''}
+                  <button type="button"
+                          onmousedown="event.preventDefault()"
+                          onclick="toggleMealCombo('${day}', '${slot}', ${sIdx})"
+                          class="w-4 h-4 rounded flex items-center justify-center text-muted hover:text-main cursor-pointer"
+                          title="Browse sides, fruits &amp; recipes" aria-label="Browse sides">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `);
+          }
+          const add4thBtn = !showThirdSpot
+            ? `<button type="button" onclick="expandMealSides('${day}', '${slot}')" class="no-print text-[10px] text-muted hover:text-accent cursor-pointer px-1 text-left">+ 4th spot (3rd side)</button>`
+            : '';
+          sidesHtml = `<div class="space-y-1 pt-1 border-t border-theme/50">${sideRows.join('')}${add4thBtn}</div>`;
+        }
       }
 
       return `
@@ -898,6 +1268,7 @@
                 </button>
               </div>
             </div>
+            ${sidesHtml}
           </div>
           ${detailChipHtml}
         </div>

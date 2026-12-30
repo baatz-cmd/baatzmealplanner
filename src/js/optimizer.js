@@ -237,19 +237,70 @@
         if (sourceLabel) bucket.sources.add(sourceLabel);
       }
 
-      // 1. Weekly Family Meals (filtered by active Trip Window)
+      // 1. Weekly Family Meals + Attached Sides/Foods (filtered by active shopping days)
+      function addFoodItemToShopping(foodName, qty, unit, aisle, servings, sourceLabel) {
+        const clean = (foodName || '').trim();
+        if (!clean) return;
+        const low = clean.toLowerCase();
+        if (low === 'hummus & pretzels') {
+          addToAgg('hummus', Math.max(1, Math.round(servings * 0.25)), 'cup', 'Dairy & Eggs', sourceLabel);
+          addToAgg('pretzels', 1, 'bag', 'Kids & Household', sourceLabel);
+          return;
+        }
+        const u = (unit || 'serving').toLowerCase();
+        const isContainerUnit = ['bag', 'tub', 'jar', 'can', 'loaf', 'pack', 'pkg', 'box', 'pint', 'bottle'].includes(u);
+        const scaledQty = isContainerUnit ? (parseFloat(qty) || 1) : (parseFloat(qty) || 1) * Math.max(1, servings || 1);
+        addToAgg(clean, scaledQty, u, aisle || guessAisle(clean), sourceLabel);
+      }
+
       for (const day of DAYS) {
         if (!allowedDays.has(day)) continue;
         const dayMeals = week.meals?.[day] || {};
         for (const slot of ['Breakfast', 'Lunch', 'Dinner']) {
           const entry = dayMeals[slot];
           if (!entry || !entry.servings || entry.servings <= 0) continue;
-          if (!entry.recipeId || entry.recipeId === '__CUSTOM__') continue;
-          const rec = recipeMap.get(entry.recipeId);
-          if (!rec) continue;
-          const mult = entry.servings / (rec.servings || 4);
-          for (const ing of rec.ingredients || []) {
-            addToAgg(ing.item, (parseFloat(ing.qty) || 0) * mult, ing.unit, ing.aisle, `${day} ${slot} (${entry.servings}): ${rec.name}`);
+
+          // Spot 1 (Main dish: recipe or individual food item)
+          if (entry.recipeId === '__FOOD__' && (entry.foodItem || entry.customText)) {
+            addFoodItemToShopping(
+              entry.foodItem || entry.customText,
+              entry.foodQty || 1,
+              entry.foodUnit || 'serving',
+              entry.foodAisle || '',
+              entry.servings,
+              `${day} ${slot} (${entry.servings}): ${entry.customText || entry.foodItem}`
+            );
+          } else if (entry.recipeId && entry.recipeId !== '__CUSTOM__') {
+            const rec = recipeMap.get(entry.recipeId);
+            if (rec) {
+              const mult = entry.servings / (rec.servings || 4);
+              for (const ing of rec.ingredients || []) {
+                addToAgg(ing.item, (parseFloat(ing.qty) || 0) * mult, ing.unit, ing.aisle, `${day} ${slot} (${entry.servings}): ${rec.name}`);
+              }
+            }
+          }
+
+          // Spots 2..4 (Up to 3 side recipes or individual food items per meal)
+          for (const side of (entry.sides || [])) {
+            if (!side) continue;
+            if (side.type === 'recipe' && side.recipeId) {
+              const sideRec = recipeMap.get(side.recipeId);
+              if (!sideRec) continue;
+              const mult = entry.servings / (sideRec.servings || 4);
+              for (const ing of sideRec.ingredients || []) {
+                addToAgg(ing.item, (parseFloat(ing.qty) || 0) * mult, ing.unit, ing.aisle, `${day} ${slot} Side: ${sideRec.name}`);
+              }
+            } else if ((side.type === 'food' || side.type === 'custom') && (side.item || side.label || side.customText)) {
+              const label = side.label || side.item || side.customText;
+              addFoodItemToShopping(
+                side.item || label,
+                side.qty || 1,
+                side.unit || 'serving',
+                side.aisle || '',
+                entry.servings,
+                `${day} ${slot} Side: ${label}`
+              );
+            }
           }
         }
       }
