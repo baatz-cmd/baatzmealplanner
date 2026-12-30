@@ -77,13 +77,53 @@
     <button id="btn-stop" class="btn btn-danger hidden">✕</button>
   </section>
 
+  <!-- Inline Quick Feedback & Brand Learning Card -->
+  <section id="feedback-box" class="fb-box hidden">
+    <div class="fb-hdr">
+      <strong id="fb-title">👎 Report Match / Teach Preference</strong>
+      <button id="btn-fb-close" type="button" class="link-btn">✕</button>
+    </div>
+    <div id="fb-sub" class="fb-sub"></div>
+    <div id="fb-tags" class="fb-tags">
+      <button type="button" class="fb-tag active" data-issue="wrong_brand">Wrong brand</button>
+      <button type="button" class="fb-tag" data-issue="wrong_cut">Wrong cut/form</button>
+      <button type="button" class="fb-tag" data-issue="wrong_size">Wrong size</button>
+      <button type="button" class="fb-tag" data-issue="not_found">Not found</button>
+      <button type="button" class="fb-tag" data-issue="other">Other</button>
+    </div>
+    <input id="fb-brand" class="fb-input" type="text" placeholder="Always prefer brand (e.g., Fage, Tillamook)..." />
+    <input id="fb-avoid" class="fb-input" type="text" placeholder="Avoid words (optional, e.g., shredded, Giant)..." />
+    <input id="fb-note" class="fb-input" type="text" placeholder="Note for Meal Planner / Antigravity (optional)..." />
+    <div class="fb-actions">
+      <button id="btn-fb-cancel" type="button" class="btn btn-ghost btn-xs">Cancel</button>
+      <button id="btn-fb-save" type="button" class="btn btn-primary btn-xs">✓ Save &amp; Learn Rule</button>
+    </div>
+  </section>
+
+  <!-- Feedback Log & Learned Brand Rules Drawer -->
+  <section id="feedback-drawer" class="fb-drawer hidden">
+    <div class="fb-hdr">
+      <strong>📝 Cart Feedback &amp; Learned Rules</strong>
+      <button id="btn-drawer-close" type="button" class="link-btn">Close ✕</button>
+    </div>
+    <div class="fb-drawer-actions">
+      <button id="btn-copy-fb" type="button" class="btn btn-primary btn-xs flex-1">📋 Copy Feedback Report (for Antigravity)</button>
+      <button id="btn-clear-fb" type="button" class="btn btn-ghost btn-xs">Clear Log</button>
+    </div>
+    <div id="fb-prefs-list" class="fb-section"></div>
+    <div id="fb-log-list" class="fb-section"></div>
+  </section>
+
   <!-- Item Checklist -->
   <main id="item-list" class="item-list"></main>
 
-  <!-- Footer: Open Store Cart (NEVER auto-checks out) -->
+  <!-- Footer: Feedback + Open Store Cart (NEVER auto-checks out) -->
   <footer class="ftr">
-    <button id="btn-reset" class="btn btn-ghost btn-xs" title="Reset checkmarks for this store">Reset Queue</button>
-    <button id="btn-open-cart" class="btn btn-secondary btn-sm">🛒 Open Store Cart to Review ↗</button>
+    <div class="ftr-left">
+      <button id="btn-reset" class="btn btn-ghost btn-xs" title="Reset checkmarks for this store">Reset</button>
+      <button id="btn-feedback" class="btn btn-ghost btn-xs" title="View learned brand rules & copy feedback report">📝 Feedback</button>
+    </div>
+    <button id="btn-open-cart" class="btn btn-secondary btn-sm">🛒 Open Store Cart ↗</button>
   </footer>
 
   <script src="stores.js"></script>

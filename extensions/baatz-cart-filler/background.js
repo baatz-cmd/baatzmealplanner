@@ -6,7 +6,36 @@
 importScripts('stores.js');
 
 const STORAGE_KEY = 'baatzCartSession';
-const { SUPPORTED_STORES, STORE_ORDER, normalizeStoreId, cleanSearchQuery, shortenSearchQuery } = self.BAATZ_STORES;
+const PREFS_KEY = 'baatzCartPrefs';
+const FEEDBACK_KEY = 'baatzCartFeedback';
+const {
+  SUPPORTED_STORES,
+  STORE_ORDER,
+  DEFAULT_USER_PREFS,
+  normalizePrefKey,
+  resolveUserPref,
+  normalizeStoreId,
+  cleanSearchQuery,
+  shortenSearchQuery
+} = self.BAATZ_STORES;
+
+async function getPrefs() {
+  const data = await chrome.storage.local.get(PREFS_KEY);
+  return (data && data[PREFS_KEY] && typeof data[PREFS_KEY] === 'object') ? data[PREFS_KEY] : {};
+}
+
+async function savePrefs(prefs) {
+  await chrome.storage.local.set({ [PREFS_KEY]: prefs });
+}
+
+async function getFeedbackLog() {
+  const data = await chrome.storage.local.get(FEEDBACK_KEY);
+  return Array.isArray(data?.[FEEDBACK_KEY]) ? data[FEEDBACK_KEY] : [];
+}
+
+async function saveFeedbackLog(list) {
+  await chrome.storage.local.set({ [FEEDBACK_KEY]: list.slice(0, 200) });
+}
 
 function defaultSession() {
   return {
@@ -177,9 +206,12 @@ async function processNextInQueue() {
   const entry = list[nextIdx];
   entry.status = 'working';
   entry.reason = '';
-  const initialQuery = (entry.customQuery || '').trim() || cleanSearchQuery(entry.item, entry.brandHint, storeId);
+  const allPrefs = await getPrefs();
+  const userPref = resolveUserPref(entry.item, allPrefs);
+  const hadCustomQuery = Boolean((entry.customQuery || '').trim());
+  const initialQuery = (entry.customQuery || '').trim() || cleanSearchQuery(entry.item, entry.brandHint, storeId, userPref);
   const tryQueries = [initialQuery];
-  if (!entry.customQuery) {
+  if (!hadCustomQuery) {
     const shorter = shortenSearchQuery(initialQuery);
     if (shorter && shorter.toLowerCase() !== initialQuery.toLowerCase()) {
       tryQueries.push(shorter);
@@ -231,7 +263,9 @@ async function processNextInQueue() {
         brandHint: entry.brandHint,
         searchQuery: usedQuery,
         mode: fresh.mode,
-        autoContinue: willAutoContinue
+        autoContinue: willAutoContinue,
+        userPref,
+        isCustomQuery: hadCustomQuery
       });
     } catch (err) {
       result = { status: 'needs_review', reason: 'Page navigated or reloaded before matching completed.' };
@@ -584,10 +618,82 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const list = session.stores[session.activeStore] || [];
       const it = list[msg.index];
       if (cfg && it) {
-        const url = cfg.searchUrl(cleanSearchQuery(it.item, it.brandHint));
+        const allPrefs = await getPrefs();
+        const pref = resolveUserPref(it.item, allPrefs);
+        const url = cfg.searchUrl(cleanSearchQuery(it.item, it.brandHint, session.activeStore, pref));
         await chrome.tabs.create({ url, active: true });
       }
       return sendResponse({ ok: true });
+    }
+
+    if (msg.type === 'GET_FEEDBACK_DATA') {
+      const [feedback, prefs] = await Promise.all([getFeedbackLog(), getPrefs()]);
+      return sendResponse({ ok: true, feedback, prefs, defaults: DEFAULT_USER_PREFS });
+    }
+
+    if (msg.type === 'SUBMIT_ITEM_FEEDBACK') {
+      const session = await getSession();
+      const storeId = msg.storeId || session.activeStore;
+      const itemName = String(msg.item || '').trim();
+      const matchedTitle = String(msg.matchedTitle || '').trim();
+      const issueType = String(msg.issueType || 'wrong_brand').trim();
+      const preferredBrand = String(msg.preferredBrand || '').trim();
+      const preferredQuery = String(msg.preferredQuery || '').trim();
+      const avoidWords = String(msg.avoidWords || '')
+        .split(/[,;]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      const note = String(msg.note || '').trim();
+
+      const feedback = await getFeedbackLog();
+      feedback.unshift({
+        id: `fb-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        storeId,
+        item: itemName,
+        matchedTitle,
+        issueType,
+        preferredBrand,
+        preferredQuery,
+        avoidWords,
+        note
+      });
+      await saveFeedbackLog(feedback);
+
+      const prefs = await getPrefs();
+      const key = normalizePrefKey(itemName);
+      if (key && (preferredBrand || preferredQuery || avoidWords.length)) {
+        const existing = prefs[key] || {};
+        const mergedAvoid = Array.from(new Set([...(existing.avoidWords || []), ...avoidWords]));
+        prefs[key] = {
+          preferredBrand: preferredBrand || existing.preferredBrand || '',
+          preferredQuery: preferredQuery || existing.preferredQuery || '',
+          avoidWords: mergedAvoid,
+          updatedAt: new Date().toISOString()
+        };
+        await savePrefs(prefs);
+      }
+
+      if (typeof msg.index === 'number' && session.stores[storeId] && session.stores[storeId][msg.index]) {
+        session.stores[storeId][msg.index].feedbackLogged = true;
+        await saveSession(session);
+      }
+      return sendResponse({ ok: true, feedback, prefs, session });
+    }
+
+    if (msg.type === 'DELETE_USER_PREF') {
+      const prefs = await getPrefs();
+      const key = normalizePrefKey(msg.key || '');
+      if (key && prefs[key]) {
+        delete prefs[key];
+        await savePrefs(prefs);
+      }
+      return sendResponse({ ok: true, prefs });
+    }
+
+    if (msg.type === 'CLEAR_FEEDBACK_LOG') {
+      await saveFeedbackLog([]);
+      return sendResponse({ ok: true, feedback: [] });
     }
 
     return sendResponse({ ok: false });

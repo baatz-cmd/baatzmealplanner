@@ -159,57 +159,100 @@
       .filter(t => t.length >= 2 && !STOP_WORDS.has(t));
   }
 
-  function cleanSearchQuery(item, _brandHint, _storeId) {
+  // Default learned family brand & cut preferences (merged with user-saved preferences in chrome.storage.local)
+  const DEFAULT_USER_PREFS = {
+    'greek yogurt': { preferredBrand: 'Fage', preferredQuery: '', avoidWords: [] },
+    'sliced cheddar or provolone cheese': { preferredBrand: '', preferredQuery: 'sliced cheddar cheese', avoidWords: ['shredded', 'grated', 'crumbled', 'block', 'cubes'] }
+  };
+
+  function normalizePrefKey(itemName) {
+    return String(itemName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function resolveUserPref(itemName, userPrefsMap) {
+    const key = normalizePrefKey(itemName);
+    if (!key) return null;
+    const saved = userPrefsMap && (userPrefsMap[key] || userPrefsMap[normalizePrefKey(cleanSearchQuery(itemName))]);
+    const def = DEFAULT_USER_PREFS[key];
+    if (!saved && !def) return null;
+    return {
+      preferredBrand: (saved?.preferredBrand !== undefined ? saved.preferredBrand : def?.preferredBrand) || '',
+      preferredQuery: (saved?.preferredQuery !== undefined ? saved.preferredQuery : def?.preferredQuery) || '',
+      avoidWords: Array.isArray(saved?.avoidWords) ? saved.avoidWords : (def?.avoidWords || [])
+    };
+  }
+
+  function cleanSearchQuery(item, _brandHint, _storeId, userPref = null) {
     const raw = String(item || '').trim();
     if (!raw) return '';
 
+    // 0. Apply user's explicit preferred query or preferred brand first
+    const pref = userPref || DEFAULT_USER_PREFS[normalizePrefKey(raw)] || null;
+    if (pref && pref.preferredQuery && pref.preferredQuery.trim()) {
+      return pref.preferredQuery.trim().slice(0, 60);
+    }
+
+    let base = '';
     // 1. Check curated rewrite map first (handles compound / descriptive catalog entries cleanly)
     for (const [re, replacement] of QUERY_REWRITES) {
-      if (re.test(raw)) return replacement;
+      if (re.test(raw)) { base = replacement; break; }
     }
 
-    // 2. Strip parenthetical notes like "(80/20)", "(15 oz)", "(fresh)", "(optional)"
-    let q = raw
-      .replace(/\([^)]*\)/g, ' ')
-      .replace(/\$[\d.,]+(\/[a-z0-9-]+)?/gi, ' ')
-      // Strip store-exclusive private labels so they never break search on other stores
-      .replace(/\b(365 organic|365 by whole foods|365|nature'?s promise|giant #?106|trader joe'?s|kirkland signature)\b/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    if (!base) {
+      // 2. Strip parenthetical notes like "(80/20)", "(15 oz)", "(fresh)", "(optional)"
+      let q = raw
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\$[\d.,]+(\/[a-z0-9-]+)?/gi, ' ')
+        // Strip store-exclusive private labels so they never break search on other stores
+        .replace(/\b(365 organic|365 by whole foods|365|nature'?s promise|giant #?106|trader joe'?s|kirkland signature)\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 
-    // 3. Resolve "A or B" / "A / B" alternatives -> keep primary clean term
-    if (/\s+or\s+/i.test(q)) {
-      q = q.split(/\s+or\s+/i)[0].trim();
+      // 3. Resolve "A or B" / "A / B" alternatives -> keep primary clean term
+      if (/\s+or\s+/i.test(q)) {
+        q = q.split(/\s+or\s+/i)[0].trim();
+      }
+      if (/\s*\/\s*/.test(q)) {
+        q = q.split(/\s*\/\s*/)[0].trim();
+      }
+
+      // 4. Trim noisy recipe-prep adjectives that hurt store search engines
+      q = q
+        .replace(/\b(bone-?in|skinless|boneless|cooked|chopped|minced|cubed|chilled|optional|packet|leaves|sticks)\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      base = q || raw.replace(/\([^)]*\)/g, '').trim();
     }
-    if (/\s*\/\s*/.test(q)) {
-      q = q.split(/\s*\/\s*/)[0].trim();
+
+    // 5. Only prepend an explicitly user-pinned brand (e.g. "Fage" -> "Fage Greek yogurt");
+    //    auto-retry shortenSearchQuery will fall back to "Greek yogurt" if a store doesn't carry it.
+    if (pref && pref.preferredBrand && pref.preferredBrand.trim()) {
+      const b = pref.preferredBrand.trim();
+      if (!base.toLowerCase().includes(b.toLowerCase())) {
+        return `${b} ${base}`.slice(0, 60);
+      }
     }
 
-    // 4. Trim noisy recipe-prep adjectives that hurt store search engines
-    q = q
-      .replace(/\b(bone-?in|skinless|boneless|cooked|chopped|minced|cubed|chilled|optional|packet|leaves|sticks)\b/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    // 5. Never prepend brandHint into the search URL (keeps results broad across all 4 stores;
-    //    brandHint is applied as a scoring preference when ranking returned products).
-    return (q || raw.replace(/\([^)]*\)/g, '').trim()).slice(0, 60);
+    return base.slice(0, 60);
   }
 
   function shortenSearchQuery(query) {
     const tokens = tokenize(query);
     if (tokens.length <= 1) return '';
-    // Keep the last 2 core nouns (in English grocery phrases, head nouns come last: e.g. "red Thai curry paste" -> "curry paste")
+    // Keep the last 2 core nouns (e.g. "Fage Greek yogurt" -> "greek yogurt", "red Thai curry paste" -> "curry paste")
     if (tokens.length >= 3) return tokens.slice(-2).join(' ');
     // For 2-word queries, try the last word only if meaningful (>= 4 chars)
     return tokens[tokens.length - 1].length >= 4 ? tokens[tokens.length - 1] : '';
   }
 
-  function scoreProductCandidate(itemQuery, brandHint, candidate) {
+  function scoreProductCandidate(itemQuery, brandHint, candidate, userPref = null) {
     const title = String(candidate.title || '').trim();
     if (!title) return -999;
     const tLow = title.toLowerCase();
-    const cleanQ = cleanSearchQuery(itemQuery);
+    const rawLow = String(itemQuery || '').toLowerCase();
+    const pref = userPref || DEFAULT_USER_PREFS[normalizePrefKey(itemQuery)] || null;
+    const cleanQ = cleanSearchQuery(itemQuery, brandHint, null, pref);
     const qLow = cleanQ.toLowerCase();
 
     // Reject out of stock / unavailable
@@ -217,11 +260,34 @@
       return -500;
     }
 
+    // Apply user-saved avoid words (e.g. avoid "shredded" or "giant" for a pinned item)
+    if (pref && Array.isArray(pref.avoidWords) && pref.avoidWords.length) {
+      for (const aw of pref.avoidWords) {
+        const w = String(aw || '').trim().toLowerCase();
+        if (w.length >= 2 && new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(tLow)) {
+          return -95;
+        }
+      }
+    }
+
     // Apply negative mismatch guards against the cleaned query
     for (const g of NEGATIVE_GUARDS) {
       if (g.whenQueryHas.test(qLow) && !g.unlessQueryHas.test(qLow) && g.rejectTitle.test(tLow)) {
         return -100;
       }
+    }
+
+    // Form / cut guardrails: sliced vs shredded vs grated vs block
+    const wantsSliced = /\bsliced?\b|\bslices\b/i.test(rawLow) || /\bsliced?\b|\bslices\b/i.test(qLow);
+    const wantsShredded = /\bshredded\b/i.test(rawLow) || /\bshredded\b/i.test(qLow);
+    const wantsGrated = /\bgrated\b/i.test(rawLow) || /\bgrated\b/i.test(qLow);
+    const wantsBlock = /\bblock\b/i.test(rawLow);
+
+    if (wantsSliced && !wantsShredded && /\b(shredded|grated|crumbled|cubes|cubed|string cheese|dip|spread)\b/i.test(tLow)) {
+      return -100;
+    }
+    if (wantsShredded && !wantsSliced && /\b(slices|sliced|string cheese|pearls)\b/i.test(tLow)) {
+      return -100;
     }
 
     const qTokens = tokenize(cleanQ);
@@ -246,18 +312,43 @@
     const coverage = matchedCount / qTokens.length;
     score += Math.round(coverage * 30);
 
+    // Cut/form bonuses so sliced picks slices, shredded picks shredded, block picks block
+    if (wantsSliced) {
+      if (/\b(slice|slices|sliced)\b/i.test(tLow)) score += 26;
+      else score -= 18;
+    }
+    if (wantsShredded) {
+      if (/\bshredded\b/i.test(tLow)) score += 26;
+      else score -= 18;
+    }
+    if (wantsGrated && /\bgrated\b/i.test(tLow)) score += 16;
+    if (wantsBlock) {
+      if (/\b(block|bar|chunk)\b/i.test(tLow)) score += 16;
+      if (/\b(shredded|slices|sliced)\b/i.test(tLow)) score -= 24;
+    }
+
     // Exact phrase bonus
     const corePhrase = qTokens.join(' ');
     if (corePhrase.length >= 4 && tLow.includes(corePhrase)) score += 16;
 
-    // Brand hint bonus (used ONLY for ranking, never for restricting search!)
+    // Strong bonus for explicit user-preferred / family-pinned brand (beats store-brand #1 rank!)
+    if (pref && pref.preferredBrand && pref.preferredBrand.trim()) {
+      const pbTokens = tokenize(pref.preferredBrand);
+      if (pbTokens.length && pbTokens.every(bt => tLow.includes(bt))) {
+        score += 36;
+      } else {
+        score -= 16;
+      }
+    }
+
+    // Catalog brand hint bonus (used for ranking, never for restricting search)
     if (brandHint) {
       const brandTokens = tokenize(brandHint).filter(t => t.length >= 3);
       let brandHits = 0;
       for (const bt of brandTokens) {
         if (tLow.includes(bt)) brandHits++;
       }
-      if (brandHits > 0) score += Math.min(18, brandHits * 9);
+      if (brandHits > 0) score += Math.min(20, brandHits * 10);
     }
 
     // Prefer organic if explicitly requested in raw item name
@@ -280,6 +371,9 @@
   root.BAATZ_STORES = {
     SUPPORTED_STORES,
     STORE_ORDER,
+    DEFAULT_USER_PREFS,
+    normalizePrefKey,
+    resolveUserPref,
     normalizeStoreId,
     cleanSearchQuery,
     shortenSearchQuery,

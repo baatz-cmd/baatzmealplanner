@@ -441,8 +441,8 @@
   }
 
   async function processItem(msg) {
-    const { storeId, storeLabel, index, total, item, quantity, brandHint, mode, searchQuery = '', autoContinue = false } = msg;
-    const activeQuery = searchQuery || window.BAATZ_STORES.cleanSearchQuery(item, brandHint, storeId);
+    const { storeId, storeLabel, index, total, item, quantity, brandHint, mode, searchQuery = '', autoContinue = false, userPref = null, isCustomQuery = false } = msg;
+    const activeQuery = searchQuery || window.BAATZ_STORES.cleanSearchQuery(item, brandHint, storeId, userPref);
 
     renderHud({
       storeLabel, index, total, item, quantity, brandHint, searchQuery: activeQuery,
@@ -487,9 +487,10 @@
       return { status: 'auth_required', cardsCount: cards.length, reason: `${storeId} is in "In-Store" mode — switch to ${modeHint} then click Resume` };
     }
 
+    const scoreTarget = isCustomQuery ? activeQuery : item;
     const scored = cards.map(c => ({
       ...c,
-      score: window.BAATZ_STORES.scoreProductCandidate(activeQuery, brandHint, c)
+      score: window.BAATZ_STORES.scoreProductCandidate(scoreTarget, brandHint, c, userPref)
     })).sort((a, b) => b.score - a.score);
 
     const best = scored[0];

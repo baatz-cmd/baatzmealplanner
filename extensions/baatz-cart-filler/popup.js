@@ -146,6 +146,7 @@ function render(session) {
           <div class="row-links">
             ${it.status !== 'working' ? `<button type="button" class="link-btn" data-open="${idx}" title="Open search on ${esc(storeCfg.short)}">Search ↗</button>` : ''}
             ${(it.status === 'needs_review' || it.status === 'not_found' || it.status === 'skipped') ? `<button type="button" class="link-btn" data-retry="${idx}">Retry</button>` : ''}
+            ${it.status !== 'working' ? `<button type="button" class="link-btn warn" data-fb="${idx}" title="Report wrong pick or save preferred brand">${it.feedbackLogged ? '✓ Noted' : '👎 Fix'}</button>` : ''}
           </div>
         </div>
       </div>
@@ -161,11 +162,136 @@ function render(session) {
       if (res.session) render(res.session);
     };
   });
+  listEl.querySelectorAll('[data-fb]').forEach(b => {
+    b.onclick = () => openFeedbackForIndex(Number(b.dataset.fb));
+  });
+}
+
+let activeFbTarget = null;
+let selectedIssueType = 'wrong_brand';
+let cachedFeedbackData = { feedback: [], prefs: {}, defaults: {} };
+
+async function refreshFeedbackData() {
+  const r = await sendBg({ type: 'GET_FEEDBACK_DATA' });
+  if (r && r.ok) {
+    cachedFeedbackData = r;
+    const btnFb = document.getElementById('btn-feedback');
+    if (btnFb) {
+      const n = (r.feedback || []).length;
+      btnFb.textContent = n ? `📝 Feedback (${n})` : '📝 Feedback';
+    }
+  }
+  return cachedFeedbackData;
+}
+
+function openFeedbackForIndex(idx) {
+  if (!currentSession) return;
+  const storeId = currentSession.activeStore || 'Wegmans';
+  const it = (currentSession.stores?.[storeId] || [])[idx];
+  if (!it) return;
+  activeFbTarget = { index: idx, storeId, item: it.item, matchedTitle: it.matchedTitle || '' };
+  selectedIssueType = it.status === 'not_found' ? 'not_found' : 'wrong_brand';
+
+  document.getElementById('feedback-drawer').classList.add('hidden');
+  document.getElementById('fb-title').textContent = `👎 Feedback: ${it.item}`;
+  document.getElementById('fb-sub').textContent = it.matchedTitle
+    ? `Store: ${storeId} · Picked: "${it.matchedTitle}"`
+    : `Store: ${storeId} · Status: ${it.status}`;
+
+  const key = window.BAATZ_STORES.normalizePrefKey(it.item);
+  const existing = (cachedFeedbackData.prefs || {})[key] || (cachedFeedbackData.defaults || {})[key] || {};
+  document.getElementById('fb-brand').value = existing.preferredBrand || '';
+  document.getElementById('fb-avoid').value = Array.isArray(existing.avoidWords) ? existing.avoidWords.join(', ') : '';
+  document.getElementById('fb-note').value = '';
+
+  document.querySelectorAll('#fb-tags .fb-tag').forEach(t => {
+    t.classList.toggle('active', t.dataset.issue === selectedIssueType);
+  });
+  document.getElementById('feedback-box').classList.remove('hidden');
+}
+
+function renderFeedbackDrawer() {
+  const prefsEl = document.getElementById('fb-prefs-list');
+  const logEl = document.getElementById('fb-log-list');
+  const savedPrefs = cachedFeedbackData.prefs || {};
+  const defaults = cachedFeedbackData.defaults || {};
+  const allKeys = Array.from(new Set([...Object.keys(defaults), ...Object.keys(savedPrefs)]));
+
+  prefsEl.innerHTML = `<div class="fb-section-title">★ Learned Family Brand &amp; Cut Rules (${allKeys.length})</div>` + (
+    allKeys.length
+      ? allKeys.map(k => {
+          const p = savedPrefs[k] || defaults[k];
+          const isCustom = Boolean(savedPrefs[k]);
+          const bits = [];
+          if (p.preferredBrand) bits.push(`Prefer: <strong>${esc(p.preferredBrand)}</strong>`);
+          if (p.preferredQuery) bits.push(`Search: "${esc(p.preferredQuery)}"`);
+          if (p.avoidWords && p.avoidWords.length) bits.push(`Avoid: ${esc(p.avoidWords.join(', '))}`);
+          return `
+            <div class="fb-card">
+              <div class="fb-card-row">
+                <div><strong>${esc(k)}</strong> — ${bits.join(' · ') || 'Custom rule'}</div>
+                ${isCustom ? `<button type="button" class="link-btn warn" data-del-pref="${esc(k)}">✕</button>` : '<span style="color:#78716c;font-size:9.5px;">built-in</span>'}
+              </div>
+            </div>
+          `;
+        }).join('')
+      : '<div class="fb-card">No custom brand rules yet — click <strong>👎 Fix</strong> on any item to teach one!</div>'
+  );
+
+  prefsEl.querySelectorAll('[data-del-pref]').forEach(b => {
+    b.onclick = async () => {
+      await sendBg({ type: 'DELETE_USER_PREF', key: b.dataset.delPref });
+      await refreshFeedbackData();
+      renderFeedbackDrawer();
+    };
+  });
+
+  const fbList = cachedFeedbackData.feedback || [];
+  logEl.innerHTML = `<div class="fb-section-title">📋 Submitted Trip Feedback (${fbList.length})</div>` + (
+    fbList.length
+      ? fbList.slice(0, 20).map(f => `
+          <div class="fb-card">
+            <div><strong>${esc(f.item)}</strong> <span style="color:#78716c;">(${esc(f.storeId)} · ${esc(f.issueType.replace('_', ' '))})</span></div>
+            ${f.matchedTitle ? `<div style="color:#b45309;">Picked: ${esc(f.matchedTitle)}</div>` : ''}
+            ${f.preferredBrand ? `<div style="color:#15803d;">Always prefer: <strong>${esc(f.preferredBrand)}</strong></div>` : ''}
+            ${f.avoidWords && f.avoidWords.length ? `<div style="color:#57534e;">Avoid: ${esc(f.avoidWords.join(', '))}</div>` : ''}
+            ${f.note ? `<div style="color:#44403c;">Note: ${esc(f.note)}</div>` : ''}
+          </div>
+        `).join('')
+      : '<div class="fb-card">No feedback logged yet. After any cart run, click <strong>👎 Fix</strong> on any wrong pick!</div>'
+  );
+}
+
+function formatFeedbackMarkdown(fbList, prefs) {
+  const lines = ['### Baatz Cart Filler — Trip Feedback Report', ''];
+  if (fbList.length) {
+    lines.push('**Items to Improve:**');
+    for (const f of fbList) {
+      const parts = [`- **${f.item}** (${f.storeId}, ${f.issueType.replace('_', ' ')})`];
+      if (f.matchedTitle) parts.push(`picked: "${f.matchedTitle}"`);
+      if (f.preferredBrand) parts.push(`always prefer brand: **${f.preferredBrand}**`);
+      if (f.avoidWords && f.avoidWords.length) parts.push(`avoid: ${f.avoidWords.join(', ')}`);
+      if (f.note) parts.push(`note: ${f.note}`);
+      lines.push(parts.join(' · '));
+    }
+  } else {
+    lines.push('_(No trip feedback items logged yet.)_');
+  }
+  const customKeys = Object.keys(prefs || {});
+  if (customKeys.length) {
+    lines.push('', '**Saved Local Brand Rules:**');
+    for (const k of customKeys) {
+      const p = prefs[k];
+      lines.push(`- ${k}: prefer=${p.preferredBrand || '—'}, avoid=${(p.avoidWords || []).join(', ') || '—'}`);
+    }
+  }
+  return lines.join('\n');
 }
 
 async function init() {
   const res = await sendBg({ type: 'GET_STATE' });
   if (res.session) render(res.session);
+  await refreshFeedbackData();
 
   document.getElementById('btn-import-tab').onclick = async () => {
     document.getElementById('status-text').textContent = 'Reading open Baatz Meal Planner tab...';
@@ -196,6 +322,68 @@ async function init() {
       if (r.session) render(r.session);
     };
   }
+
+  // Inline feedback card events
+  document.querySelectorAll('#fb-tags .fb-tag').forEach(tag => {
+    tag.onclick = () => {
+      selectedIssueType = tag.dataset.issue;
+      document.querySelectorAll('#fb-tags .fb-tag').forEach(t => t.classList.toggle('active', t === tag));
+    };
+  });
+  const closeFbBox = () => {
+    activeFbTarget = null;
+    document.getElementById('feedback-box').classList.add('hidden');
+  };
+  document.getElementById('btn-fb-close').onclick = closeFbBox;
+  document.getElementById('btn-fb-cancel').onclick = closeFbBox;
+  document.getElementById('btn-fb-save').onclick = async () => {
+    if (!activeFbTarget) return;
+    const r = await sendBg({
+      type: 'SUBMIT_ITEM_FEEDBACK',
+      index: activeFbTarget.index,
+      storeId: activeFbTarget.storeId,
+      item: activeFbTarget.item,
+      matchedTitle: activeFbTarget.matchedTitle,
+      issueType: selectedIssueType,
+      preferredBrand: document.getElementById('fb-brand').value,
+      avoidWords: document.getElementById('fb-avoid').value,
+      note: document.getElementById('fb-note').value
+    });
+    closeFbBox();
+    await refreshFeedbackData();
+    if (r.session) render(r.session);
+    document.getElementById('status-text').textContent = '✓ Feedback saved & brand preference learned for future trips!';
+  };
+
+  // Feedback & Learned Rules drawer events
+  const drawer = document.getElementById('feedback-drawer');
+  document.getElementById('btn-feedback').onclick = async () => {
+    document.getElementById('feedback-box').classList.add('hidden');
+    if (drawer.classList.contains('hidden')) {
+      await refreshFeedbackData();
+      renderFeedbackDrawer();
+      drawer.classList.remove('hidden');
+    } else {
+      drawer.classList.add('hidden');
+    }
+  };
+  document.getElementById('btn-drawer-close').onclick = () => drawer.classList.add('hidden');
+  document.getElementById('btn-copy-fb').onclick = async () => {
+    const md = formatFeedbackMarkdown(cachedFeedbackData.feedback || [], cachedFeedbackData.prefs || {});
+    const btn = document.getElementById('btn-copy-fb');
+    try {
+      await navigator.clipboard.writeText(md);
+      btn.textContent = '✓ Copied! Paste in Antigravity chat';
+      setTimeout(() => { btn.textContent = '📋 Copy Feedback Report (for Antigravity)'; }, 2500);
+    } catch (_) {
+      btn.textContent = 'Could not copy';
+    }
+  };
+  document.getElementById('btn-clear-fb').onclick = async () => {
+    await sendBg({ type: 'CLEAR_FEEDBACK_LOG' });
+    await refreshFeedbackData();
+    renderFeedbackDrawer();
+  };
 
   document.getElementById('file-json').onchange = async e => {
     const f = e.target.files?.[0];
