@@ -21,12 +21,14 @@
               <a href="#school-lunches-section" class="btn-secondary px-2.5 py-1 rounded-md no-underline">School Lunches &darr;</a>
               <div class="inline-flex items-center rounded-md border border-card overflow-hidden" role="group" aria-label="Auto-fill open meal slots">
                 <button type="button" onclick="autoFillFromOnHand()" class="px-2.5 py-1 surface-subtle hover:opacity-80 font-medium cursor-pointer border-r border-card text-accent" title="Fill open Breakfast, Lunch &amp; Dinner slots using what&#39;s on hand (4 Protein + 2 Sides &amp; 3 Recipe Meals for dinners)">&#10003; Fill from On-Hand</button>
-                <button type="button" onclick="autoFillAllMeals()" class="px-2 py-1 surface-card hover:opacity-80 font-medium cursor-pointer border-r border-card" title="Fill all open Breakfast, Lunch &amp; Dinner slots (4 Protein + 2 Sides &amp; 3 Recipe Meals for dinners)">&#9889; All</button>
-                <button type="button" onclick="autoFillMeals('Breakfast')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Breakfast slots (quick on weekdays, weekend favorites on Sat/Sun/holidays)">B</button>
-                <button type="button" onclick="autoFillMeals('Lunch')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Lunch slots (1 serv on school days, 4 serv on weekends/holidays)">L</button>
-                <button type="button" onclick="autoFillMeals('Dinner')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer" title="Fill open Dinner slots (4 Protein + 2 Sides &amp; 3 one-line Recipe Meals per week)">D</button>
+                <button type="button" onclick="autoFillAllMeals()" class="px-2 py-1 surface-card hover:opacity-80 font-medium cursor-pointer border-r border-card" title="Fill open Breakfast, Lunch &amp; Dinner slots without replacing meals you already picked">&#9889; All</button>
+                <button type="button" onclick="rerollAllMeals()" class="px-2 py-1 surface-subtle hover:opacity-80 font-medium cursor-pointer border-r border-card text-accent" title="Reset &amp; randomly re-roll all Breakfast, Lunch &amp; Dinner slots for this week (keeps holidays, school lunches &amp; baking; undoable)">&#8635; Re-Roll All</button>
+                <button type="button" onclick="autoFillMeals('Breakfast')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Breakfast slots — or click again when full to re-roll Breakfasts">B</button>
+                <button type="button" onclick="autoFillMeals('Lunch')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer border-r border-card" title="Fill open Lunch slots — or click again when full to re-roll Lunches">L</button>
+                <button type="button" onclick="autoFillMeals('Dinner')" class="px-2 py-1 surface-card hover:opacity-80 cursor-pointer" title="Fill open Dinner slots (4 Protein + 2 Sides &amp; 3 Recipe Meals) — or click again when full to re-roll Dinners">D</button>
               </div>
-              <button onclick="clearWeekPlan()" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer text-error">Clear Week</button>
+              <button type="button" id="btn-undo-meals" onclick="undoMealPlanChange()" class="hidden btn-secondary px-2 py-1 rounded-md cursor-pointer font-medium" title="Restore the previous weekly meal plan before your last Re-Roll, Auto-Fill, or Clear">&#8617; Undo</button>
+              <button type="button" onclick="clearWeekPlan()" class="btn-secondary px-2.5 py-1 rounded-md cursor-pointer text-error">Clear Week</button>
             </div>
           </div>
 

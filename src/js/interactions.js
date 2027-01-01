@@ -484,6 +484,22 @@
         return chosen;
       };
 
+      const usedLunchFruits = new Set();
+      const usedLunchSides = new Set();
+      const pickSandwichLunchSides = (recId) => {
+        const fruits = shuffleCopy((QUICK_SIDE_FOODS || []).filter(f => f.group === 'Fruit' && f.name !== 'Applesauce'));
+        const crunches = shuffleCopy((QUICK_SIDE_FOODS || []).filter(f => f.group === 'Sandwich & Crunch'));
+        const preferredCrunch = recId === 'ms-grilled-cheese'
+          ? crunches.sort((a, b) => ((b.name === 'Tomato soup' || b.name === 'Potato chips') ? 1 : 0) - ((a.name === 'Tomato soup' || a.name === 'Potato chips') ? 1 : 0))
+          : crunches.filter(f => f.name !== 'Tomato soup');
+        const fruit = fruits.find(f => !usedLunchFruits.has(f.name)) || fruits[0];
+        const crunch = preferredCrunch.find(f => !usedLunchSides.has(f.name)) || preferredCrunch[0] || crunches[0];
+        const out = [];
+        if (fruit) { usedLunchFruits.add(fruit.name); out.push(makeSideFoodEntry(fruit)); }
+        if (crunch) { usedLunchSides.add(crunch.name); out.push(makeSideFoodEntry(crunch)); }
+        return out;
+      };
+
       let filled = 0;
       let prevId = '';
       for (const d of DAYS) {
@@ -502,6 +518,15 @@
         if (!entry.servings || entry.servings === 0) {
           entry.servings = (slot === 'Lunch' && !isRelaxedDay(d)) ? 1 : 4;
         }
+        if (slot === 'Lunch') {
+          if (rec.id === 'ms-tuna-sandwiches' || rec.id === 'ms-grilled-cheese') {
+            entry.sides = pickSandwichLunchSides(rec.id);
+          } else {
+            entry.sides = [];
+          }
+        } else {
+          entry.sides = [];
+        }
         usedIds.add(rec.id);
         prevId = rec.id;
         filled++;
@@ -509,28 +534,106 @@
       return { filled, proteinCount: 0, recipeCount: filled };
     }
 
+    const mealPlanUndoStacks = new Map();
+    const MAX_MEAL_UNDO_STEPS = 15;
+
+    function pushMealPlanUndo(week, includeChecked = false) {
+      const wkKey = getMondayOfWeek(state.weekOffset);
+      if (!mealPlanUndoStacks.has(wkKey)) mealPlanUndoStacks.set(wkKey, []);
+      const stack = mealPlanUndoStacks.get(wkKey);
+      stack.push({
+        meals: JSON.parse(JSON.stringify(week.meals || {})),
+        checked: includeChecked ? JSON.parse(JSON.stringify(week.checked || {})) : null
+      });
+      if (stack.length > MAX_MEAL_UNDO_STEPS) stack.shift();
+    }
+
+    function updateUndoMealsButton() {
+      const btn = document.getElementById('btn-undo-meals');
+      if (!btn) return;
+      const wkKey = getMondayOfWeek(state.weekOffset);
+      const stack = mealPlanUndoStacks.get(wkKey) || [];
+      if (stack.length > 0) {
+        btn.classList.remove('hidden');
+        btn.innerHTML = stack.length > 1 ? `&#8617; Undo (${stack.length})` : '&#8617; Undo';
+      } else {
+        btn.classList.add('hidden');
+      }
+    }
+
+    function undoMealPlanChange() {
+      const wkKey = getMondayOfWeek(state.weekOffset);
+      const stack = mealPlanUndoStacks.get(wkKey);
+      if (!stack || !stack.length) {
+        showToast('Nothing to undo for this week.');
+        return;
+      }
+      const snap = stack.pop();
+      const week = getCurrentWeekData();
+      week.meals = snap.meals;
+      if (snap.checked !== null) week.checked = snap.checked;
+      if (typeof expandedSideSlots !== 'undefined') expandedSideSlots.clear();
+      renderAll();
+      showToast('Restored previous weekly meal plan!');
+    }
+
+    function resetWeekMealsInternal(week, slots = MEAL_SLOTS) {
+      const isRelaxedDay = d => d === 'Sat' || d === 'Sun' || !!week.holidays?.[d];
+      DAYS.forEach(d => {
+        if (!week.meals[d]) week.meals[d] = {};
+        const relaxed = isRelaxedDay(d);
+        slots.forEach(slot => {
+          const prevCook = week.meals[d][slot]?.cook;
+          const defaultCook = slot === 'Lunch' ? 'Alex' : 'Together';
+          week.meals[d][slot] = {
+            recipeId: '',
+            customText: '',
+            foodItem: '',
+            foodLabel: '',
+            servings: (slot === 'Lunch' && !relaxed) ? 1 : 4,
+            cook: prevCook || defaultCook,
+            sides: []
+          };
+          if (typeof expandedSideSlots !== 'undefined') expandedSideSlots.delete(`${d}-${slot}`);
+        });
+      });
+    }
+
     function autoFillMeals(slot) {
       const week = getCurrentWeekData();
+      const openCount = DAYS.filter(d => !isEntryFilledForAutoFill(week.meals[d]?.[slot])).length;
+      const isReroll = openCount === 0;
+      pushMealPlanUndo(week);
+      if (isReroll) {
+        resetWeekMealsInternal(week, [slot]);
+      }
       const res = autoFillSlotInternal(week, slot);
       renderAll();
       const label = slot.toLowerCase();
       const plural = slot === 'Lunch' ? 'lunches' : `${label}s`;
+      const verb = isReroll ? 'Re-rolled' : 'Filled';
       if (!res.filled) {
-        showToast(`All ${plural} already filled!`);
+        showToast(`No ${plural} available to fill.`);
         return;
       }
       if (slot === 'Dinner') {
         const detail = [];
         if (res.proteinCount) detail.push(`${res.proteinCount} Protein + 2 Sides`);
         if (res.recipeCount) detail.push(`${res.recipeCount} Recipe Meal${res.recipeCount === 1 ? '' : 's'}`);
-        showToast(`Filled ${res.filled} open dinner${res.filled === 1 ? '' : 's'}${detail.length ? ` (${detail.join(', ')})` : ''}!`);
+        showToast(`${verb} ${res.filled} dinner${res.filled === 1 ? '' : 's'}${detail.length ? ` (${detail.join(', ')})` : ''}!`);
         return;
       }
-      showToast(`Filled ${res.filled} open ${res.filled === 1 ? label : plural}!`);
+      showToast(`${verb} ${res.filled} ${res.filled === 1 ? label : plural}!`);
     }
 
     function autoFillAllMeals() {
       const week = getCurrentWeekData();
+      const hasAnyOpen = DAYS.some(d => MEAL_SLOTS.some(s => !isEntryFilledForAutoFill(week.meals[d]?.[s])));
+      if (!hasAnyOpen) {
+        showToast('All slots are filled — click ↻ Re-Roll All to generate a fresh random week!');
+        return;
+      }
+      pushMealPlanUndo(week);
       const b = autoFillSlotInternal(week, 'Breakfast').filled;
       const l = autoFillSlotInternal(week, 'Lunch').filled;
       const dRes = autoFillSlotInternal(week, 'Dinner');
@@ -553,8 +656,24 @@
       showToast(`Auto-filled ${parts.join(', ')}!`);
     }
 
+    function rerollAllMeals() {
+      const week = getCurrentWeekData();
+      pushMealPlanUndo(week);
+      resetWeekMealsInternal(week, MEAL_SLOTS);
+      const b = autoFillSlotInternal(week, 'Breakfast').filled;
+      const l = autoFillSlotInternal(week, 'Lunch').filled;
+      const dRes = autoFillSlotInternal(week, 'Dinner');
+      renderAll();
+      const dDetail = [];
+      if (dRes.proteinCount) dDetail.push(`${dRes.proteinCount} Protein + 2 Sides`);
+      if (dRes.recipeCount) dDetail.push(`${dRes.recipeCount} Recipe`);
+      showToast(`Re-rolled full week: ${b}B, ${l}L, ${dRes.filled}D (${dDetail.join(', ')}) — click ↩ Undo anytime!`);
+    }
+
     function autoFillFromOnHand(silent = false) {
       const week = getCurrentWeekData();
+      const hasAnyOpen = DAYS.some(d => MEAL_SLOTS.some(s => !isEntryFilledForAutoFill(week.meals[d]?.[s])));
+      if (hasAnyOpen) pushMealPlanUndo(week);
       const onHandSet = getOnHandSet();
       const isRelaxedDay = d => d === 'Sat' || d === 'Sun' || !!week.holidays?.[d];
       const isWeekendTag = r => (r.tags || []).some(t => /weekend/i.test(t));
@@ -659,7 +778,7 @@
       renderAll();
       if (!silent) {
         if (!total) {
-          showToast('All open Breakfast, Lunch & Dinner slots are already filled — clear any slots to re-fill from On-Hand!');
+          showToast('All open Breakfast, Lunch & Dinner slots are already filled — click ↻ Re-Roll All or Clear Week first!');
         } else {
           const parts = [];
           if (filledB) parts.push(`${filledB}B`);
@@ -682,17 +801,11 @@
     function clearWeekPlan() {
       if (!confirm('Clear Breakfast, Lunch & Dinner selections for this week?')) return;
       const week = getCurrentWeekData();
-      DAYS.forEach(d => {
-        const isWknd = d === 'Sat' || d === 'Sun';
-        week.meals[d] = {
-          Breakfast: { recipeId: '', customText: '', servings: 4, cook: 'Together', sides: [] },
-          Lunch: { recipeId: '', customText: '', servings: isWknd ? 4 : 1, cook: 'Alex', sides: [] },
-          Dinner: { recipeId: '', customText: '', servings: 4, cook: 'Together', sides: [] }
-        };
-      });
+      pushMealPlanUndo(week, true);
+      resetWeekMealsInternal(week, MEAL_SLOTS);
       week.checked = {};
       renderAll();
-      showToast('Cleared weekly family meals');
+      showToast('Cleared weekly family meals — click ↩ Undo to restore!');
     }
 
     // Per-child School Lunches

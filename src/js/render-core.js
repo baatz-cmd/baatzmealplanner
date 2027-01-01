@@ -64,6 +64,7 @@
 
       const fab = document.getElementById('mobile-shop-fab');
       if (fab) fab.classList.toggle('hidden', state.currentView !== 'plan');
+      if (typeof updateUndoMealsButton === 'function') updateUndoMealsButton();
 
       populateDatalists();
       const mainstayCount = state.recipes.filter(r => r.mainstay).length;
